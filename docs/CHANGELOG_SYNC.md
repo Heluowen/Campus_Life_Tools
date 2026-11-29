@@ -220,6 +220,17 @@
 2. **启动与自启脚本全联动**（`start.bat` / `stop.bat` / `install_autostart.bat` / `requirements.txt` / `README.md`）
    - `start.bat` 与 `install_autostart.bat` 同步静默拉起 `tray.py`；`stop.bat` 同步清理托盘进程及 `tray.pid`/`tray.lock`；`requirements.txt` 补充 `pystray` 与 `Pillow`。
 
+---
+
+## 9. 增量更新记录（2026-11-29：7 天电费柱状图渲染与刻度优化）
+
+在 `2e0da30` 基础上修复电费 7 天趋势图在数据密集时柱体退化成细针与刻度重叠的 UI 问题（`web/static/index.html`）：
+
+1. **自适应分桶与本地时区对齐**：电费 7 天视图柱状图改按每 6 小时聚合（曲线每 3 小时），标题旁动态显示统计粒度；分桶按本地时区对齐自然日边界。
+2. **修复窄柱圆角反转 Bug**：移除硬编码左右 `-2px` 与固定 `r=5`，改为安全几何约束 `drawW >= 3` 且 `r = min(4, bh/2, drawW/2)`，并增加悬停柱体高亮描边与时间段提示（`M/D HH:00~HH:00`）。
+3. **修复坐标轴观感**：顶部留白增至 `padT = 24` 解决左上角单位与顶刻度重叠；跨天视图 X 轴改为均匀分布 5 个 `M/D HH:00` 日期刻度。
+
+
 
 
 

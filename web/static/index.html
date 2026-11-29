@@ -283,6 +283,7 @@
     <div class="chart-head">
       <h2 id="elecChartTitle">电费 · 近 24 小时趋势</h2>
       <div class="chart-tools">
+        <span class="hint" id="elecChartHint">按小时统计</span>
         <span class="seg" data-window-chart="chart">
           <button type="button" data-window="24h" class="on">24 小时</button>
           <button type="button" data-window="7d">7 天</button>
@@ -775,11 +776,14 @@ function bucketize(history, bucketMs, windowMs) {
     .map((p) => ({ t: new Date(p.t).getTime(), bal: Number(p.bal) }))
     .filter((p) => Number.isFinite(p.t) && Number.isFinite(p.bal) && p.t >= cutoff)
     .sort((a, b) => a.t - b.t);
+  // 本地时区对齐分桶：避免 UTC 0 点与北京时间相差 8 小时导致 6h/12h/24h 分桶跨自然日错位
+  const tzOffMs = new Date().getTimezoneOffset() * 60000;
   const map = new Map();
   for (let i = 0; i < raw.length; i++) {
     const p = raw[i];
-    const key = Math.floor(p.t / bucketMs);
-    const b = map.get(key) || { t: key * bucketMs, first: p.bal, last: p.bal, consumption: 0 };
+    const key = Math.floor((p.t - tzOffMs) / bucketMs);
+    const bucketStart = key * bucketMs + tzOffMs;
+    const b = map.get(key) || { t: bucketStart, first: p.bal, last: p.bal, consumption: 0 };
     b.last = p.bal;
     if (i > 0) {
       const drop = raw[i - 1].bal - p.bal;
@@ -826,18 +830,32 @@ function chartWindowMs(id) {
   return CHART_CONF[id].windowMs;
 }
 
+function chartBucketMs(id, windowMs, mode) {
+  if (id === "chart" && windowMs > 24 * 3600 * 1000) {
+    // 7 天视图：柱状图按 6 小时聚合（最多 28 根粗壮清晰的柱子，杜绝 168 根细针）；曲线按 3 小时平滑展示
+    return mode === "bar" ? 6 * 3600 * 1000 : 3 * 3600 * 1000;
+  }
+  return CHART_CONF[id].bucketMs;
+}
+
 function renderChart(id, hoverIdx) {
   const cfg = CHART_CONF[id];
   const canvas = $(id);
   const empty = $(id === "chart" ? "chartEmpty" : "gasChartEmpty");
   const mode = localStorage.getItem("chartMode_" + id) || "line";
   const windowMs = chartWindowMs(id);
-  const buckets = bucketize(chartHistory(id), cfg.bucketMs, windowMs);
+  const bucketMs = chartBucketMs(id, windowMs, mode);
+  const buckets = bucketize(chartHistory(id), bucketMs, windowMs);
   if (id === "chart") {
+    const is7d = windowMs > 24 * 3600 * 1000;
     const title = $("elecChartTitle");
-    if (title) title.textContent = windowMs > 24 * 3600 * 1000 ? "电费 · 近 7 天趋势" : "电费 · 近 24 小时趋势";
+    if (title) title.textContent = is7d ? "电费 · 近 7 天趋势" : "电费 · 近 24 小时趋势";
+    const hint = $("elecChartHint");
+    if (hint) {
+      hint.textContent = is7d ? (mode === "bar" ? "每 6 小时统计" : "每 3 小时统计") : "按小时统计";
+    }
   }
-  drawChart(canvas, empty, buckets, { ...cfg, windowMs, mode, id, hover: hoverIdx });
+  drawChart(canvas, empty, buckets, { ...cfg, bucketMs, windowMs, mode, id, hover: hoverIdx });
 }
 
 /** 趋势图悬停/点击：显示鼠标位置最近的采样点 XY 数值 */
@@ -863,7 +881,7 @@ function bindChartHover(id) {
 }
 
 function drawChart(canvas, empty, pts, opts) {
-  const { color, bucketMs, yPad, unit, mode, id, hover } = opts;
+  const { color, bucketMs, windowMs, yPad, unit, mode, id, hover } = opts;
   const box = canvas.parentElement;
   const w = box.clientWidth, h = box.clientHeight;
   if (w < 10 || h < 10) return;
@@ -890,14 +908,25 @@ function drawChart(canvas, empty, pts, opts) {
     vHi = maxRaw + yPad;
   }
 
-  const padL = 44, padR = 16, padT = 14, padB = 26;
+  // padT 留足顶部空间，避免单位文字与最上行刻度重叠
+  const padL = 48, padR = 18, padT = 24, padB = 28;
   const iw = w - padL - padR, ih = h - padT - padB;
   const t0 = pts[0].t, t1 = Math.max(pts[pts.length - 1].t, t0 + bucketMs);
-  const X = (t) => padL + ((t - t0) / (t1 - t0)) * iw;
+  // 柱状图左右预留半柱宽内边距，保证首尾柱体完整居中不裁切
+  const slotSpan = Math.max(1, Math.round((t1 - t0) / bucketMs)) + 1;
+  const rawBarW = Math.min((iw / Math.max(pts.length, Math.min(slotSpan, 48))) * 0.68, 28);
+  const bw = Math.max(4, rawBarW);
+  const xStart = isBar ? padL + bw / 2 : padL;
+  const xSpan = Math.max(10, iw - (isBar ? bw : 0));
+  const X = (t) => xStart + ((t - t0) / (t1 - t0)) * xSpan;
   const Y = (v) => padT + ih - ((v - vLo) / (vHi - vLo)) * ih;
 
   ctx.strokeStyle = "rgba(255,255,255,.06)"; ctx.lineWidth = 1;
   ctx.font = "11px ui-sans-serif, system-ui";
+  // 单位提示独立位于最上方，与顶刻度彻底分离
+  ctx.fillStyle = "rgba(139,152,173,.72)";
+  ctx.fillText(`单位: ${unit}`, 4, 11);
+
   for (let i = 0; i <= 3; i++) {
     const y = padT + (ih / 3) * i;
     ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
@@ -905,30 +934,45 @@ function drawChart(canvas, empty, pts, opts) {
     const val = vHi - ((vHi - vLo) / 3) * i;
     ctx.fillText(val.toFixed(1), 4, y + 4);
   }
-  // 单位提示
-  ctx.fillStyle = "rgba(139,152,173,.6)";
-  ctx.fillText(unit, 4, padT - 3);
 
   if (isBar) {
-    const bw = Math.min((iw / Math.max(pts.length, 1)) * 0.62, 26);
     const grad = ctx.createLinearGradient(0, padT, 0, padT + ih);
-    grad.addColorStop(0, color + "cc");
-    grad.addColorStop(1, color + "33");
-    pts.forEach((p) => {
-      const x = X(p.t) - bw / 2;
-      const y = Y(p.consumption);
-      const bh = Math.max(padT + ih - y, 0);
+    grad.addColorStop(0, color + "ee");
+    grad.addColorStop(1, color + "44");
+    const hiGrad = ctx.createLinearGradient(0, padT, 0, padT + ih);
+    hiGrad.addColorStop(0, "#ffffff");
+    hiGrad.addColorStop(0.25, color);
+    hiGrad.addColorStop(1, color + "77");
+
+    pts.forEach((p, idx) => {
+      const val = p.consumption;
+      if (val <= 0) return;
+      const y = Y(val);
+      const bh = Math.max(padT + ih - y, 2);
+      const drawW = Math.max(3, bw - (bw >= 10 ? 3 : 1));
+      const x = X(p.t) - drawW / 2;
+      const r = Math.min(4, bh / 2, drawW / 2);
+
       ctx.beginPath();
-      const r = Math.min(5, bh);
-      ctx.moveTo(x + 2, padT + ih);
-      ctx.lineTo(x + 2, y + r);
-      ctx.quadraticCurveTo(x + 2, y, x + 2 + r, y);
-      ctx.lineTo(x + bw - 2 - r, y);
-      ctx.quadraticCurveTo(x + bw - 2, y, x + bw - 2, y + r);
-      ctx.lineTo(x + bw - 2, padT + ih);
+      ctx.moveTo(x, padT + ih);
+      ctx.lineTo(x, y + r);
+      if (r > 0.5) {
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.lineTo(x + drawW - r, y);
+        ctx.quadraticCurveTo(x + drawW, y, x + drawW, y + r);
+      } else {
+        ctx.lineTo(x, y);
+        ctx.lineTo(x + drawW, y);
+      }
+      ctx.lineTo(x + drawW, padT + ih);
       ctx.closePath();
-      ctx.fillStyle = grad;
+      ctx.fillStyle = hover === idx ? hiGrad : grad;
       ctx.fill();
+      if (hover === idx) {
+        ctx.strokeStyle = "rgba(255,255,255,.75)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
     });
   } else {
     const grad = ctx.createLinearGradient(0, padT, 0, padT + ih);
@@ -977,17 +1021,29 @@ function drawChart(canvas, empty, pts, opts) {
     }
   }
 
-  // 时间轴标签：小时级显示 HH:MM，12 小时级显示 M/D HH
+  // 时间轴标签：跨天（>24h 或大桶）显示 M/D HH:00，24 小时内显示 HH:MM，并在多天视图下均匀打 4~5 个刻度
+  const isMultiDay = (windowMs && windowMs > 24 * 3600 * 1000) || (t1 - t0) > 26 * 3600 * 1000;
   const fmtT = (t) => {
     const d = new Date(t);
-    if (bucketMs < 6 * 3600 * 1000) {
-      return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    const hh = String(d.getHours()).padStart(2, "0");
+    const mm = String(d.getMinutes()).padStart(2, "0");
+    if (isMultiDay) {
+      return `${d.getMonth() + 1}/${d.getDate()} ${hh}:00`;
     }
-    return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:00`;
+    return `${hh}:${mm}`;
   };
   ctx.fillStyle = "rgba(139,152,173,.85)";
-  ctx.fillText(fmtT(t0), padL, h - 6);
-  ctx.fillText(fmtT(t1), w - padR - 60, h - 6);
+  const tickCount = isMultiDay ? 5 : 4;
+  for (let i = 0; i < tickCount; i++) {
+    const frac = i / (tickCount - 1);
+    const tt = t0 + (t1 - t0) * frac;
+    const lbl = fmtT(tt);
+    const tw = ctx.measureText(lbl).width;
+    let tx = X(tt) - tw / 2;
+    if (i === 0) tx = padL;
+    else if (i === tickCount - 1) tx = w - padR - tw;
+    ctx.fillText(lbl, tx, h - 7);
+  }
 
   // 记录几何信息供悬停交互，并绘制十字线 + 数值标签
   chartGeo[id] = { pts, X, Y, values, isBar, unit, bucketMs, t0, t1 };
@@ -1001,13 +1057,18 @@ function drawChart(canvas, empty, pts, opts) {
     ctx.beginPath(); ctx.moveTo(px, padT); ctx.lineTo(px, padT + ih); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(w - padR, py); ctx.stroke();
     ctx.setLineDash([]);
-    ctx.fillStyle = "rgba(10,15,30,.85)";
-    ctx.fillRect(px - 1.5, padT, 3, ih);
-    ctx.beginPath(); ctx.arc(px, py, 4.5, 0, Math.PI * 2);
-    ctx.fillStyle = color; ctx.fill();
-    ctx.strokeStyle = "#0a0f1e"; ctx.lineWidth = 1.5; ctx.stroke();
+    if (!isBar) {
+      ctx.beginPath(); ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = color; ctx.fill();
+      ctx.strokeStyle = "#0a0f1e"; ctx.lineWidth = 1.5; ctx.stroke();
+    }
 
-    const label = `${fmtT(hp.t)} · ${isBar ? "消耗 " : ""}${hv.toFixed(2)} ${unit}`;
+    let timeLabel = fmtT(hp.t);
+    if (isBar && bucketMs >= 3 * 3600 * 1000) {
+      const endD = new Date(hp.t + bucketMs);
+      timeLabel = `${fmtT(hp.t)}~${String(endD.getHours()).padStart(2, "0")}:00`;
+    }
+    const label = `${timeLabel} · ${isBar ? "消耗 " : ""}${hv.toFixed(2)} ${unit}`;
     ctx.font = "12px ui-sans-serif, system-ui";
     const tw = ctx.measureText(label).width;
     let bx = px + 12;
