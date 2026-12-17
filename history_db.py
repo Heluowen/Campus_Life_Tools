@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS samples (
     balance REAL NOT NULL,
     unit TEXT NOT NULL DEFAULT '',
     meter_reading TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT '',
     UNIQUE(source, ts)
 );
 CREATE INDEX IF NOT EXISTS idx_samples_source_day ON samples(source, day);
@@ -46,10 +47,83 @@ CREATE TABLE IF NOT EXISTS recharges (
     after_bal REAL NOT NULL,
     delta REAL NOT NULL,
     unit TEXT NOT NULL DEFAULT '',
+    payer TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT '',
     UNIQUE(source, ts)
 );
 CREATE INDEX IF NOT EXISTS idx_recharges_source_day ON recharges(source, day);
+
+CREATE TABLE IF NOT EXISTS roommates (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    bed_no TEXT NOT NULL DEFAULT '',
+    contact TEXT NOT NULL DEFAULT '',
+    weight REAL NOT NULL DEFAULT 1.0,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_roommates_active ON roommates(is_active, name);
+
+CREATE TABLE IF NOT EXISTS alert_rules (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    source TEXT NOT NULL DEFAULT 'elec',     -- 'elec' | 'gas' | 'system'
+    metric TEXT NOT NULL DEFAULT 'balance',  -- 'balance' | 'hourly_usage' | 'token_ttl' | 'custom'
+    comparator TEXT NOT NULL DEFAULT 'lt',   -- 'lt' | 'lte' | 'gt' | 'gte'
+    threshold REAL NOT NULL DEFAULT 0.0,
+    level TEXT NOT NULL DEFAULT 'low',       -- 'info' | 'low' | 'critical'
+    channel TEXT NOT NULL DEFAULT '',
+    enabled INTEGER NOT NULL DEFAULT 1,
+    note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_alert_rules_source_enabled ON alert_rules(source, enabled);
+
+CREATE TABLE IF NOT EXISTS alert_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source TEXT NOT NULL DEFAULT 'elec',       -- 'elec' | 'gas' | 'system'
+    level TEXT NOT NULL DEFAULT 'low',         -- 'info' | 'low' | 'critical' | 'error'
+    category TEXT NOT NULL DEFAULT 'manual',   -- 'balance' | 'spike' | 'auth' | 'query' | 'maintenance' | 'manual'
+    title TEXT NOT NULL,
+    detail TEXT NOT NULL DEFAULT '',
+    occurred_at TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open',       -- 'open' | 'resolved'
+    resolved_at TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_alert_logs_status_time ON alert_logs(status, occurred_at DESC);
+CREATE INDEX IF NOT EXISTS idx_alert_logs_source_level ON alert_logs(source, level);
+
+-- 记录用户手工删除的采样/充值键，防止 sync_from_state 从 state.json 重复回填
+CREATE TABLE IF NOT EXISTS deleted_keys (
+    table_name TEXT NOT NULL,
+    source TEXT NOT NULL,
+    ts TEXT NOT NULL,
+    deleted_at TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (table_name, source, ts)
+);
 """
+
+
+def _migrate_schema(conn: sqlite3.Connection) -> None:
+    """对旧版 history.db 执行幂等增量迁移，补齐新增可选列而不影响已有数据。"""
+    migrations = {
+        "samples": [("note", "TEXT NOT NULL DEFAULT ''")],
+        "recharges": [
+            ("payer", "TEXT NOT NULL DEFAULT ''"),
+            ("note", "TEXT NOT NULL DEFAULT ''"),
+        ],
+    }
+    for table, columns in migrations.items():
+        existing = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+        for col_name, col_def in columns:
+            if col_name not in existing:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {col_name} {col_def}")
 
 
 def _connect(db_path: Path | None = None) -> sqlite3.Connection:
@@ -59,6 +133,7 @@ def _connect(db_path: Path | None = None) -> sqlite3.Connection:
     conn.execute("PRAGMA journal_mode=WAL;")
     conn.execute("PRAGMA synchronous=NORMAL;")
     conn.executescript(_SCHEMA_SQL)
+    _migrate_schema(conn)
     return conn
 
 
@@ -94,6 +169,7 @@ def record_sample(
     *,
     unit: str = "",
     meter_reading: str = "",
+    note: str = "",
     db_path: Path | None = None,
 ) -> None:
     """幂等写入单条历史采样点（同 source+ts 覆盖更新，避免重复）。"""
@@ -102,14 +178,15 @@ def record_sample(
         with closing(_connect(db_path)) as conn:
             conn.execute(
                 """
-                INSERT INTO samples (source, ts, day, balance, unit, meter_reading)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO samples (source, ts, day, balance, unit, meter_reading, note)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(source, ts) DO UPDATE SET
                     balance = excluded.balance,
                     unit = CASE WHEN excluded.unit != '' THEN excluded.unit ELSE samples.unit END,
-                    meter_reading = CASE WHEN excluded.meter_reading != '' THEN excluded.meter_reading ELSE samples.meter_reading END
+                    meter_reading = CASE WHEN excluded.meter_reading != '' THEN excluded.meter_reading ELSE samples.meter_reading END,
+                    note = CASE WHEN excluded.note != '' THEN excluded.note ELSE samples.note END
                 """,
-                (source, ts, day, round(float(balance), 2), unit, str(meter_reading or "")),
+                (source, ts, day, round(float(balance), 2), unit, str(meter_reading or ""), str(note or "")),
             )
             conn.commit()
 
@@ -122,6 +199,8 @@ def record_recharge(
     delta: float,
     *,
     unit: str = "",
+    payer: str = "",
+    note: str = "",
     db_path: Path | None = None,
 ) -> None:
     """幂等写入一条自动识别的充值记录。"""
@@ -130,13 +209,15 @@ def record_recharge(
         with closing(_connect(db_path)) as conn:
             conn.execute(
                 """
-                INSERT INTO recharges (source, ts, day, before_bal, after_bal, delta, unit)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO recharges (source, ts, day, before_bal, after_bal, delta, unit, payer, note)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(source, ts) DO UPDATE SET
                     before_bal = excluded.before_bal,
                     after_bal = excluded.after_bal,
                     delta = excluded.delta,
-                    unit = excluded.unit
+                    unit = excluded.unit,
+                    payer = CASE WHEN excluded.payer != '' THEN excluded.payer ELSE recharges.payer END,
+                    note = CASE WHEN excluded.note != '' THEN excluded.note ELSE recharges.note END
                 """,
                 (
                     source,
@@ -146,6 +227,8 @@ def record_recharge(
                     round(float(after_bal), 2),
                     round(float(delta), 2),
                     unit,
+                    str(payer or ""),
+                    str(note or ""),
                 ),
             )
             conn.commit()
@@ -214,24 +297,96 @@ def sync_from_state(
 
     with _DB_LOCK:
         with closing(_connect(db_path)) as conn:
-            if sample_rows:
+            deleted_rows = conn.execute(
+                "SELECT table_name, source, ts FROM deleted_keys WHERE table_name IN ('samples', 'recharges')"
+            ).fetchall()
+            deleted_samples = {(r["source"], r["ts"]) for r in deleted_rows if r["table_name"] == "samples"}
+            deleted_recharges = {(r["source"], r["ts"]) for r in deleted_rows if r["table_name"] == "recharges"}
+            filtered_samples = [row for row in sample_rows if (row[0], row[1]) not in deleted_samples]
+            filtered_recharges = [row for row in recharge_rows if (row[0], row[1]) not in deleted_recharges]
+            if filtered_samples:
                 conn.executemany(
                     """
                     INSERT OR IGNORE INTO samples (source, ts, day, balance, unit, meter_reading)
                     VALUES (?, ?, ?, ?, ?, ?)
                     """,
-                    sample_rows,
+                    filtered_samples,
                 )
-            if recharge_rows:
+            if filtered_recharges:
                 conn.executemany(
                     """
                     INSERT OR IGNORE INTO recharges (source, ts, day, before_bal, after_bal, delta, unit)
                     VALUES (?, ?, ?, ?, ?, ?, ?)
                     """,
-                    recharge_rows,
+                    filtered_recharges,
                 )
             conn.commit()
-    return {"samples": len(sample_rows), "recharges": len(recharge_rows)}
+    return {"samples": len(filtered_samples), "recharges": len(filtered_recharges)}
+
+
+def load_chart_history(
+    source: str,
+    *,
+    db_path: Path | None = None,
+) -> list[dict[str, object]]:
+    """从 SQLite 读取指定能源类型的完整历史序列（同小时连续相同余额折叠，无损保留趋势与消耗）。"""
+    with _DB_LOCK:
+        with closing(_connect(db_path)) as conn:
+            rows = conn.execute(
+                "SELECT ts, balance FROM samples WHERE source = ? ORDER BY ts ASC",
+                (source,),
+            ).fetchall()
+    out: list[dict[str, object]] = []
+    for r in rows:
+        ts = str(r["ts"])
+        bal = round(float(r["balance"]), 2)
+        if len(out) >= 2:
+            p1 = out[-1]
+            p2 = out[-2]
+            if (
+                p1["bal"] == bal
+                and p2["bal"] == bal
+                and str(p1["t"])[:13] == ts[:13]
+                and str(p2["t"])[:13] == ts[:13]
+            ):
+                out[-1] = {"t": ts, "bal": bal}
+                continue
+        out.append({"t": ts, "bal": bal})
+    return out
+
+
+def load_recharges(
+    source: str,
+    *,
+    limit: int = 200,
+    db_path: Path | None = None,
+) -> list[dict[str, object]]:
+    """从 SQLite 读取指定能源类型的充值流水（按时间升序，反映手工新增/修改/删除结果）。"""
+    safe_limit = max(1, min(int(limit), 1000))
+    default_unit = "度" if source == "elec" else "元"
+    with _DB_LOCK:
+        with closing(_connect(db_path)) as conn:
+            rows = conn.execute(
+                """
+                SELECT ts, before_bal, after_bal, delta, unit
+                FROM recharges
+                WHERE source = ?
+                ORDER BY ts DESC
+                LIMIT ?
+                """,
+                (source, safe_limit),
+            ).fetchall()
+    rows.reverse()
+    return [
+        {
+            "t": str(r["ts"]),
+            "before": round(float(r["before_bal"]), 2),
+            "after": round(float(r["after_bal"]), 2),
+            "delta": round(float(r["delta"]), 2),
+            "unit": str(r["unit"] or default_unit),
+        }
+        for r in rows
+    ]
 
 
 def _calc_source_range(

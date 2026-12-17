@@ -26,6 +26,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import history_db
+import repositories
 from config import ConfigError, Settings, load_settings, update_env_many
 from notifier import NotifyError, send_notification
 from query_elec import AuthExpiredError, QueryError, QueryResult, query_balance
@@ -294,6 +295,32 @@ def _push(settings: Settings, title: str, content: str, dry: bool) -> bool:
     return ok
 
 
+def _log_alert_event(
+    *,
+    source: str,
+    level: str,
+    category: str,
+    title: str,
+    detail: str,
+    now: datetime,
+    dry_run: bool,
+) -> None:
+    """将告警/异常/维护事件写入 SQLite alert_logs（失败不影响主监控流程）。"""
+    if dry_run:
+        return
+    try:
+        repositories.AlertLogRepository().record_event(
+            source=source,
+            level=level,
+            category=category,
+            title=title[:100],
+            detail=detail[:1000],
+            occurred_at=now.isoformat(timespec="seconds"),
+        )
+    except Exception as exc:  # noqa: BLE001 - 日志入库失败不阻断监控与推送
+        print(f"[WARN] 写入告警事件日志失败：{exc}", file=sys.stderr)
+
+
 def fetch_and_update_elec(
     settings: Settings,
     *,
@@ -334,6 +361,7 @@ def fetch_and_update_elec(
             if notify:
                 if _cooldown_ok(state, "last_auth_alert_at", now, AUTH_ALERT_COOLDOWN):
                     _push(settings, title, content, False)
+                    _log_alert_event(source="elec", level="error", category="auth", title=title, detail=content, now=now, dry_run=False)
                     state["last_auth_alert_at"] = now.isoformat()
                 else:
                     print("[SKIP] 登录失效提醒冷却中（1 小时），不重复推送")
@@ -354,6 +382,7 @@ def fetch_and_update_elec(
             if notify:
                 if _cooldown_ok(state, "last_error_alert_at", now, ERROR_ALERT_COOLDOWN):
                     _push(settings, title, content, False)
+                    _log_alert_event(source="elec", level="error", category="query", title=title, detail=content, now=now, dry_run=False)
                     state["last_error_alert_at"] = now.isoformat()
                 else:
                     print("[SKIP] 查询失败提醒冷却中（1 小时），不重复推送")
@@ -391,6 +420,7 @@ def fetch_and_update_elec(
         if should_notify:
             title, content = _alert_message(level, result, settings, now)
             push_ok = _push(settings, title, content, dry_run)
+            _log_alert_event(source="elec", level=level, category="balance", title=title, detail=content, now=now, dry_run=dry_run)
 
         if not dry_run:
             prev_bal = state.get("last_balance")
@@ -438,6 +468,7 @@ def fetch_and_update_elec(
                         f"查询时间：{_fmt_time(now)}"
                     )
                     if _push(settings, s_title, s_content, dry_run) or settings.push.is_none:
+                        _log_alert_event(source="elec", level="low", category="spike", title=s_title, detail=s_content, now=now, dry_run=dry_run)
                         state["last_spike_alert_at"] = now.isoformat()
 
             if should_notify and (push_ok or settings.push.is_none):
@@ -518,6 +549,7 @@ def fetch_and_update_gas(
             if notify:
                 if _cooldown_ok(state, "gas_last_auth_alert_at", now, AUTH_ALERT_COOLDOWN):
                     _push(settings, title, content, False)
+                    _log_alert_event(source="gas", level="error", category="auth", title=title, detail=content, now=now, dry_run=False)
                     state["gas_last_auth_alert_at"] = now.isoformat()
                 else:
                     print("[SKIP] 燃气失效提醒冷却中（1 小时），不重复推送")
@@ -530,8 +562,19 @@ def fetch_and_update_gas(
         if not dry_run:
             with _STATE_LOCK:
                 state = _load_state()
+                was_in_maint = bool(state.get("gas_maintenance"))
                 state["gas_maintenance"] = {"time": now.isoformat(), "message": str(exc)}
                 _save_state(state)
+            if not was_in_maint:
+                _log_alert_event(
+                    source="gas",
+                    level="info",
+                    category="maintenance",
+                    title="燃气接口进入维护时段",
+                    detail=str(exc),
+                    now=now,
+                    dry_run=False,
+                )
         return EXIT_OK, err
     except GasQueryError as exc:
         print(f"[GAS-QUERY-FAILED] {_fmt_time(now)} {exc}")
@@ -548,6 +591,7 @@ def fetch_and_update_gas(
             if notify:
                 if _cooldown_ok(state, "gas_last_error_alert_at", now, ERROR_ALERT_COOLDOWN):
                     _push(settings, title, content, False)
+                    _log_alert_event(source="gas", level="error", category="query", title=title, detail=content, now=now, dry_run=False)
                     state["gas_last_error_alert_at"] = now.isoformat()
                 else:
                     print("[SKIP] 燃气查询失败提醒冷却中（1 小时），不重复推送")
@@ -583,6 +627,7 @@ def fetch_and_update_gas(
                 f"查询时间：{_fmt_time(now)}"
             )
             push_ok = _push(settings, title, content, dry_run)
+            _log_alert_event(source="gas", level=level, category="balance", title=title, detail=content, now=now, dry_run=dry_run)
 
         if not dry_run:
             prev_gas = state.get("gas_balance")

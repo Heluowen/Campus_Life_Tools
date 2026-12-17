@@ -95,7 +95,7 @@
   .seg button{appearance:none;border:0;background:transparent;color:var(--muted);font-size:12px;padding:4px 10px;border-radius:8px;cursor:pointer;transition:all .15s}
   .seg button:hover{color:var(--text)}
   .seg button.on{background:rgba(34,211,238,.16);color:#a5f3fc}
-  .seg[data-chart="gasChart"] button.on{background:rgba(251,191,36,.18);color:#fcd34d}
+  .seg[data-chart="gasChart"] button.on,.seg[data-window-chart="gasChart"] button.on{background:rgba(251,191,36,.18);color:#fcd34d}
   .chart-box{position:relative;height:230px}
   canvas{width:100%;height:100%;display:block}
   .chart-empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--faint);font-size:13px;text-align:center;padding:0 30px;line-height:1.7}
@@ -177,6 +177,49 @@
   .share-box{margin-top:10px;background:rgba(5,9,20,.55);border:1px solid rgba(255,255,255,.1);border-radius:12px;
     padding:10px 12px;font-family:ui-monospace,Consolas,monospace;font-size:12px;line-height:1.6;color:#cbd5e1;white-space:pre-wrap}
   @media (max-width:720px){ .bal .num{font-size:52px} }
+  .modal.xl{max-width:960px;max-height:92vh;overflow:auto}
+  .field select,.field textarea{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.15);
+    border-radius:10px;color:var(--text);padding:7px 10px;font-size:13px;outline:none;font-family:inherit;min-height:unset}
+  .field textarea{min-height:66px;resize:vertical}
+  .field select option{background:#0e1830;color:var(--text)}
+  .field select:focus,.field textarea:focus{border-color:rgba(34,211,238,.6)}
+  .crud-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
+  .crud-tab{appearance:none;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:var(--muted);
+    border-radius:11px;padding:7px 12px;font-size:12.5px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:all .15s}
+  .crud-tab:hover{color:var(--text);border-color:rgba(34,211,238,.4)}
+  .crud-tab.on{background:rgba(34,211,238,.16);border-color:rgba(34,211,238,.45);color:#a5f3fc;font-weight:600}
+  .crud-cnt{font-size:11px;padding:1px 6px;border-radius:999px;background:rgba(255,255,255,.1);color:var(--text);font-variant-numeric:tabular-nums}
+  .crud-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 12px}
+  @media (max-width:640px){ .crud-kpis{grid-template-columns:1fr} }
+  .crud-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+  .crud-bar input,.crud-bar select{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.15);
+    border-radius:9px;color:var(--text);padding:6px 9px;font-size:12.5px;outline:none;color-scheme:dark}
+  .crud-bar input:focus,.crud-bar select:focus{border-color:rgba(34,211,238,.6)}
+  .crud-bar select option{background:#0e1830;color:var(--text)}
+  .crud-form{display:none;background:rgba(255,255,255,.03);border:1px solid rgba(34,211,238,.28);border-radius:14px;padding:14px;margin-bottom:12px}
+  .crud-form.show{display:block}
+  .crud-form-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-size:13px;font-weight:600}
+  .crud-form-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  @media (max-width:720px){ .crud-form-grid{grid-template-columns:1fr} }
+  .crud-table-wrap{max-height:310px;overflow:auto;border:1px solid rgba(255,255,255,.08);border-radius:12px}
+  .crud-table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+  .crud-table th,.crud-table td{padding:7px 9px;text-align:left;border-bottom:1px solid rgba(255,255,255,.06);vertical-align:middle}
+  .crud-table th{position:sticky;top:0;background:#121e3a;color:var(--muted);font-weight:600;white-space:nowrap;z-index:1}
+  .crud-table td.num{text-align:right;white-space:nowrap}
+  .crud-table td.clip{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .crud-ops{display:flex;gap:5px;white-space:nowrap}
+  .btn-mini{appearance:none;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);color:var(--text);
+    border-radius:7px;padding:3px 8px;font-size:11.5px;cursor:pointer;transition:all .15s}
+  .btn-mini:hover{border-color:rgba(34,211,238,.5);background:rgba(34,211,238,.12)}
+  .btn-mini.ok:hover{border-color:rgba(52,211,153,.55);background:rgba(52,211,153,.14);color:#6ee7b7}
+  .btn-mini.danger:hover{border-color:rgba(248,113,113,.55);background:rgba(248,113,113,.16);color:#fca5a5}
+  .badge-sm{display:inline-block;padding:2px 7px;border-radius:999px;font-size:11px;border:1px solid transparent;white-space:nowrap}
+  .badge-sm.ok{background:var(--pill-ok);color:var(--pill-ok-fg);border-color:var(--pill-ok-bd)}
+  .badge-sm.low{background:var(--pill-low);color:var(--pill-low-fg);border-color:var(--pill-low-bd)}
+  .badge-sm.bad{background:var(--pill-bad);color:var(--pill-bad-fg);border-color:var(--pill-bad-bd)}
+  .badge-sm.unk{background:var(--pill-unk);color:var(--pill-unk-fg);border-color:var(--pill-unk-bd)}
+  .badge-sm.info{background:rgba(34,211,238,.14);color:#67e8f9;border-color:rgba(34,211,238,.35)}
+  .crud-foot{display:flex;align-items:center;justify-content:space-between;margin-top:8px;font-size:11.5px;color:var(--faint);flex-wrap:wrap;gap:8px}
 </style>
 </head>
 <body>
@@ -193,6 +236,7 @@
       <div class="clock"><span class="dot" id="liveDot"></span><span id="clock">--:--:--</span></div>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end">
         <span class="clock" id="syncInfo" style="font-size:12px">页面每 30 秒自动同步</span>
+        <button class="btn-ghost" id="openCrudBtn" type="button">🗂️ 数据管理</button>
         <button class="btn-ghost" id="openBillingBtn" type="button">📊 账单/AA</button>
         <button class="btn-ghost" id="openSettingsBtn" type="button">⚙️ 设置</button>
         <button class="btn-ghost" id="openCurlModalBtn" type="button">更新凭据</button>
@@ -287,6 +331,8 @@
         <span class="seg" data-window-chart="chart">
           <button type="button" data-window="24h" class="on">24 小时</button>
           <button type="button" data-window="7d">7 天</button>
+          <button type="button" data-window="30d">30 天</button>
+          <button type="button" data-window="all">全部</button>
         </span>
         <span class="seg" data-chart="chart">
           <button type="button" data-mode="line" class="on">余量曲线</button>
@@ -304,9 +350,14 @@
   <!-- 燃气趋势 -->
   <section class="card chart-card" id="gasChartCard" style="display:none">
     <div class="chart-head">
-      <h2>燃气 · 近 7 天趋势</h2>
+      <h2 id="gasChartTitle">燃气 · 近 7 天趋势</h2>
       <div class="chart-tools">
-        <span class="hint">每 12 小时统计</span>
+        <span class="hint" id="gasChartHint">每 12 小时统计</span>
+        <span class="seg" data-window-chart="gasChart">
+          <button type="button" data-window="7d" class="on">7 天</button>
+          <button type="button" data-window="30d">30 天</button>
+          <button type="button" data-window="all">全部</button>
+        </span>
         <span class="seg" data-chart="gasChart">
           <button type="button" data-mode="line" class="on">余量曲线</button>
           <button type="button" data-mode="bar">消耗柱状</button>
@@ -339,6 +390,58 @@
 </div>
 
 <div class="toast" id="toast"></div>
+
+<div class="modal-mask" id="crudModal">
+  <div class="modal wide xl">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px;flex-wrap:wrap">
+      <h3 style="margin:0">🗂️ 数据管理中心（SQLite CRUD）</h3>
+      <span style="font-size:11.5px;color:var(--faint)">统一基于本地 history.db，不含任何凭据密钥</span>
+    </div>
+    <p style="margin-bottom:6px">支持能耗采样、充值流水、室友档案、告警规则与告警事件日志共 5 个模块的完整新增、查询、编辑与删除。</p>
+    <div class="crud-tabs" id="crudTabs">
+      <button type="button" class="crud-tab on" data-res="samples">⚡ 能耗采样 <span class="crud-cnt" id="cnt-samples">-</span></button>
+      <button type="button" class="crud-tab" data-res="recharges">💳 充值流水 <span class="crud-cnt" id="cnt-recharges">-</span></button>
+      <button type="button" class="crud-tab" data-res="roommates">👥 室友档案 <span class="crud-cnt" id="cnt-roommates">-</span></button>
+      <button type="button" class="crud-tab" data-res="alert_rules">🚨 告警规则 <span class="crud-cnt" id="cnt-alert_rules">-</span></button>
+      <button type="button" class="crud-tab" data-res="alert_logs">📋 告警日志 <span class="crud-cnt" id="cnt-alert_logs">-</span></button>
+    </div>
+    <div class="crud-kpis" id="crudKpis"></div>
+    <div class="crud-bar">
+      <div id="crudFilters" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"></div>
+      <input id="crudKeyword" type="text" placeholder="关键字搜索…" style="min-width:150px;flex:1;max-width:240px">
+      <button class="btn-ghost" id="crudSearchBtn" type="button">查询</button>
+      <button class="btn-ghost" id="crudResetBtn" type="button">重置</button>
+      <button class="btn" id="crudAddBtn" type="button" style="padding:6px 13px;font-size:12.5px;margin-left:auto">＋ 新增记录</button>
+    </div>
+    <form class="crud-form" id="crudForm">
+      <div class="crud-form-head">
+        <span id="crudFormTitle">新增记录</span>
+        <button class="btn-mini" id="crudFormCloseBtn" type="button">收起</button>
+      </div>
+      <div class="crud-form-grid" id="crudFormFields"></div>
+      <div class="modal-actions" style="margin-top:10px">
+        <button class="btn-ghost" id="crudCancelBtn" type="button">取消</button>
+        <button class="btn" id="crudSaveBtn" type="submit" style="padding:7px 15px;font-size:12.5px"><span class="spin"></span>保存</button>
+      </div>
+    </form>
+    <div class="crud-table-wrap">
+      <table class="crud-table">
+        <thead id="crudThead"></thead>
+        <tbody id="crudTbody">
+          <tr><td style="text-align:center;color:var(--faint);padding:20px">加载中…</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="crud-foot">
+      <span id="crudPageInfo">共 0 条记录</span>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="btn-ghost" id="crudPrevBtn" type="button">上一页</button>
+        <button class="btn-ghost" id="crudNextBtn" type="button">下一页</button>
+        <button class="btn-ghost" id="closeCrudBtn" type="button">关闭</button>
+      </div>
+    </div>
+  </div>
+</div>
 
 <div class="modal-mask" id="billingModal">
   <div class="modal wide">
@@ -548,9 +651,13 @@ function estDays(history, balance) {
     .filter((p) => !Number.isNaN(p.t.getTime()) && !Number.isNaN(p.bal))
     .sort((a, b) => a.t - b.t);
   if (pts.length < 2) return null;
-  const hours = (pts[pts.length - 1].t - pts[0].t) / 3600000;
+  // 优先按最近 7 天消耗速率估算，避免长期历史里早期的季节波动过度拉偏
+  const weekCutoff = pts[pts.length - 1].t.getTime() - 7 * 24 * 3600 * 1000;
+  const recent = pts.filter((p) => p.t.getTime() >= weekCutoff);
+  const sample = (recent.length >= 2 && (recent[recent.length - 1].t - recent[0].t) >= 0.5 * 3600000) ? recent : pts;
+  const hours = (sample[sample.length - 1].t - sample[0].t) / 3600000;
   if (hours < 0.5) return null;
-  const drop = sumDrops(pts);
+  const drop = sumDrops(sample);
   if (drop <= 0) return null;
   const days = balance / (drop / (hours / 24));
   return Number.isFinite(days) ? days : null;
@@ -771,7 +878,7 @@ async function fetchStatus() {
 }
 
 function bucketize(history, bucketMs, windowMs) {
-  const cutoff = Date.now() - windowMs;
+  const cutoff = windowMs > 0 ? (Date.now() - windowMs) : -Infinity;
   const raw = (Array.isArray(history) ? history : [])
     .map((p) => ({ t: new Date(p.t).getTime(), bal: Number(p.bal) }))
     .filter((p) => Number.isFinite(p.t) && Number.isFinite(p.bal) && p.t >= cutoff)
@@ -822,20 +929,39 @@ function _roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function chartWindowMs(id) {
-  if (id === "chart") {
-    const saved = localStorage.getItem("chartWindow_chart") || "24h";
-    return saved === "7d" ? 7 * 24 * 3600 * 1000 : 24 * 3600 * 1000;
-  }
-  return CHART_CONF[id].windowMs;
+const DAY_MS = 24 * 3600 * 1000;
+const HOUR_MS = 3600 * 1000;
+const CHART_WINDOWS = { "24h": DAY_MS, "7d": 7 * DAY_MS, "30d": 30 * DAY_MS, all: 0 };
+
+function defaultChartWindow(id) {
+  return id === "gasChart" ? "7d" : "24h";
 }
 
-function chartBucketMs(id, windowMs, mode) {
-  if (id === "chart" && windowMs > 24 * 3600 * 1000) {
-    // 7 天视图：柱状图按 6 小时聚合（最多 28 根粗壮清晰的柱子，杜绝 168 根细针）；曲线按 3 小时平滑展示
-    return mode === "bar" ? 6 * 3600 * 1000 : 3 * 3600 * 1000;
+function chartWindowKey(id) {
+  const saved = localStorage.getItem("chartWindow_" + id) || defaultChartWindow(id);
+  const allowed = id === "gasChart" ? ["7d", "30d", "all"] : ["24h", "7d", "30d", "all"];
+  return allowed.includes(saved) ? saved : defaultChartWindow(id);
+}
+
+function chartBucketInfo(id, winKey, mode, history) {
+  const isBar = mode === "bar";
+  let spanDays = winKey === "24h" ? 1 : (winKey === "7d" ? 7 : (winKey === "30d" ? 30 : 0));
+  if (winKey === "all" && Array.isArray(history) && history.length >= 2) {
+    let mn = Infinity, mx = -Infinity;
+    for (const p of history) {
+      const t = new Date(p.t).getTime();
+      if (Number.isFinite(t)) { if (t < mn) mn = t; if (t > mx) mx = t; }
+    }
+    if (mx > mn) spanDays = (mx - mn) / DAY_MS;
   }
-  return CHART_CONF[id].bucketMs;
+  if (spanDays <= 1.2 && id === "chart") return { ms: HOUR_MS, hint: "按小时统计" };
+  if (spanDays <= 7.5) {
+    if (id === "chart") return isBar ? { ms: 6 * HOUR_MS, hint: "每 6 小时统计" } : { ms: 3 * HOUR_MS, hint: "每 3 小时统计" };
+    return { ms: 12 * HOUR_MS, hint: "每 12 小时统计" };
+  }
+  if (spanDays <= 45) return isBar ? { ms: DAY_MS, hint: "按天统计" } : { ms: 12 * HOUR_MS, hint: "每 12 小时统计" };
+  if (spanDays <= 120) return isBar ? { ms: 2 * DAY_MS, hint: "每 2 天统计" } : { ms: DAY_MS, hint: "按天统计" };
+  return isBar ? { ms: 7 * DAY_MS, hint: "按周统计" } : { ms: 2 * DAY_MS, hint: "每 2 天统计" };
 }
 
 function renderChart(id, hoverIdx) {
@@ -843,17 +969,23 @@ function renderChart(id, hoverIdx) {
   const canvas = $(id);
   const empty = $(id === "chart" ? "chartEmpty" : "gasChartEmpty");
   const mode = localStorage.getItem("chartMode_" + id) || "line";
-  const windowMs = chartWindowMs(id);
-  const bucketMs = chartBucketMs(id, windowMs, mode);
-  const buckets = bucketize(chartHistory(id), bucketMs, windowMs);
+  const winKey = chartWindowKey(id);
+  const windowMs = CHART_WINDOWS[winKey];
+  const hist = chartHistory(id);
+  const bucket = chartBucketInfo(id, winKey, mode, hist);
+  const bucketMs = bucket.ms;
+  const buckets = bucketize(hist, bucketMs, windowMs);
+  const winLabel = { "24h": "近 24 小时", "7d": "近 7 天", "30d": "近 30 天", all: "全部历史" }[winKey];
   if (id === "chart") {
-    const is7d = windowMs > 24 * 3600 * 1000;
     const title = $("elecChartTitle");
-    if (title) title.textContent = is7d ? "电费 · 近 7 天趋势" : "电费 · 近 24 小时趋势";
+    if (title) title.textContent = `电费 · ${winLabel}趋势`;
     const hint = $("elecChartHint");
-    if (hint) {
-      hint.textContent = is7d ? (mode === "bar" ? "每 6 小时统计" : "每 3 小时统计") : "按小时统计";
-    }
+    if (hint) hint.textContent = bucket.hint;
+  } else {
+    const title = $("gasChartTitle");
+    if (title) title.textContent = `燃气 · ${winLabel}趋势`;
+    const hint = $("gasChartHint");
+    if (hint) hint.textContent = bucket.hint;
   }
   drawChart(canvas, empty, buckets, { ...cfg, bucketMs, windowMs, mode, id, hover: hoverIdx });
 }
@@ -1021,15 +1153,18 @@ function drawChart(canvas, empty, pts, opts) {
     }
   }
 
-  // 时间轴标签：跨天（>24h 或大桶）显示 M/D HH:00，24 小时内显示 HH:MM，并在多天视图下均匀打 4~5 个刻度
-  const isMultiDay = (windowMs && windowMs > 24 * 3600 * 1000) || (t1 - t0) > 26 * 3600 * 1000;
+  // 时间轴标签：跨度 >10 天或按天及以上分桶显示 M/D（跨年带年份）；跨天显示 M/D HH:00；24 小时内显示 HH:MM
+  const spanMs = t1 - t0;
+  const isLongSpan = (windowMs > 10 * DAY_MS) || spanMs > 10 * DAY_MS || bucketMs >= DAY_MS;
+  const isMultiDay = isLongSpan || (windowMs > DAY_MS) || spanMs > 26 * HOUR_MS;
+  const crossYear = new Date(t0).getFullYear() !== new Date(t1).getFullYear();
+  const fmtDate = (d) => (crossYear ? `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}` : `${d.getMonth() + 1}/${d.getDate()}`);
   const fmtT = (t) => {
     const d = new Date(t);
     const hh = String(d.getHours()).padStart(2, "0");
     const mm = String(d.getMinutes()).padStart(2, "0");
-    if (isMultiDay) {
-      return `${d.getMonth() + 1}/${d.getDate()} ${hh}:00`;
-    }
+    if (isLongSpan) return fmtDate(d);
+    if (isMultiDay) return `${d.getMonth() + 1}/${d.getDate()} ${hh}:00`;
     return `${hh}:${mm}`;
   };
   ctx.fillStyle = "rgba(139,152,173,.85)";
@@ -1064,9 +1199,19 @@ function drawChart(canvas, empty, pts, opts) {
     }
 
     let timeLabel = fmtT(hp.t);
-    if (isBar && bucketMs >= 3 * 3600 * 1000) {
+    if (isBar && bucketMs >= DAY_MS) {
+      if (bucketMs > DAY_MS) {
+        timeLabel = `${fmtDate(new Date(hp.t))}~${fmtDate(new Date(hp.t + bucketMs - HOUR_MS))}`;
+      } else {
+        timeLabel = fmtDate(new Date(hp.t));
+      }
+    } else if (isBar && bucketMs >= 3 * HOUR_MS) {
+      const startD = new Date(hp.t);
       const endD = new Date(hp.t + bucketMs);
-      timeLabel = `${fmtT(hp.t)}~${String(endD.getHours()).padStart(2, "0")}:00`;
+      timeLabel = `${startD.getMonth() + 1}/${startD.getDate()} ${String(startD.getHours()).padStart(2, "0")}:00~${String(endD.getHours()).padStart(2, "0")}:00`;
+    } else if (!isBar && isLongSpan && bucketMs < DAY_MS) {
+      const hd = new Date(hp.t);
+      timeLabel = `${fmtDate(hd)} ${String(hd.getHours()).padStart(2, "0")}:00`;
     }
     const label = `${timeLabel} · ${isBar ? "消耗 " : ""}${hv.toFixed(2)} ${unit}`;
     ctx.font = "12px ui-sans-serif, system-ui";
@@ -1099,10 +1244,10 @@ document.querySelectorAll(".seg[data-chart]").forEach((seg) => {
   });
 });
 
-// 电费时间范围切换（24 小时 / 7 天，选择持久化在 localStorage）
+// 时间范围切换（电费：24h/7d/30d/全部；燃气：7d/30d/全部，选择持久化在 localStorage）
 document.querySelectorAll(".seg[data-window-chart]").forEach((seg) => {
   const id = seg.getAttribute("data-window-chart");
-  const saved = localStorage.getItem("chartWindow_" + id) || "24h";
+  const saved = chartWindowKey(id);
   seg.querySelectorAll("button").forEach((btn) => {
     btn.classList.toggle("on", btn.getAttribute("data-window") === saved);
     btn.addEventListener("click", () => {
@@ -1500,6 +1645,439 @@ $("submitCurlBtn").addEventListener("click", async () => {
     btn.disabled = false; btn.classList.remove("loading");
   }
 });
+// ---------- 5 模块数据管理中心（CRUD） ----------
+const CRUD_LIMIT = 50;
+let crudRes = "samples";
+let crudOffset = 0;
+let crudTotal = 0;
+let crudEditId = null;
+let crudItemsById = new Map();
+
+function nowLocalIsoSec() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+function badge(text, cls) {
+  return `<span class="badge-sm ${cls}">${escHtml(text)}</span>`;
+}
+const SRC_LABEL = { elec: "电费", gas: "燃气", system: "系统" };
+const LVL_META = { info: ["提示", "info"], low: ["预警", "low"], critical: ["告急", "bad"], error: ["错误", "bad"] };
+const CAT_LABEL = { balance: "余额", spike: "异常高耗", auth: "凭据失效", query: "查询失败", maintenance: "维护窗口", manual: "人工登记" };
+const METRIC_LABEL = { balance: "剩余余额", hourly_usage: "小时耗电", token_ttl: "Token 剩余", custom: "自定义" };
+const CMP_LABEL = { lt: "<", lte: "≤", gt: ">", gte: "≥" };
+
+const CRUD_SCHEMAS = {
+  samples: {
+    label: "能耗采集记录",
+    filters: [
+      { key: "source", type: "select", options: [["", "全部能源"], ["elec", "电费"], ["gas", "燃气"]] },
+      { key: "start_day", type: "date", title: "开始日期" },
+      { key: "end_day", type: "date", title: "结束日期" },
+    ],
+    columns: [
+      { label: "ID", render: (r) => r.id },
+      { label: "能源", render: (r) => badge(SRC_LABEL[r.source] || r.source, r.source === "elec" ? "info" : "low") },
+      { label: "采集时间", render: (r) => escHtml(String(r.ts || "").replace("T", " ").slice(0, 19)) },
+      { label: "余量", cls: "num", render: (r) => `${fmtNum(r.balance)} ${escHtml(r.unit || "")}` },
+      { label: "表读数", render: (r) => escHtml(r.meter_reading || "—") },
+      { label: "备注", cls: "clip", render: (r) => escHtml(r.note || "—") },
+    ],
+    fields: [
+      { key: "source", label: "能源类型", type: "select", options: [["elec", "电费"], ["gas", "燃气"]], def: "elec" },
+      { key: "ts", label: "采集时间（ISO）", type: "text", def: nowLocalIsoSec, placeholder: "YYYY-MM-DDTHH:MM:SS" },
+      { key: "balance", label: "余额/余量 *", type: "number", step: "0.01", min: "0", required: true },
+      { key: "unit", label: "单位（留空自动）", type: "text", placeholder: "度 / 元" },
+      { key: "meter_reading", label: "表读数（可选）", type: "text", placeholder: "如 1234.5" },
+      { key: "note", label: "备注", type: "text", placeholder: "如 手动补录" },
+    ],
+    kpis: (s) => [
+      ["总采样点数", s.total ?? 0, `最新日期：${s.latest_day || "暂无"}`],
+      ["电费记录", s.elec_count ?? 0, "单位：度"],
+      ["燃气记录", s.gas_count ?? 0, "单位：元"],
+    ],
+  },
+  recharges: {
+    label: "充值流水记录",
+    filters: [
+      { key: "source", type: "select", options: [["", "全部能源"], ["elec", "电费"], ["gas", "燃气"]] },
+      { key: "start_day", type: "date", title: "开始日期" },
+      { key: "end_day", type: "date", title: "结束日期" },
+    ],
+    columns: [
+      { label: "ID", render: (r) => r.id },
+      { label: "能源", render: (r) => badge(SRC_LABEL[r.source] || r.source, r.source === "elec" ? "info" : "low") },
+      { label: "充值时间", render: (r) => escHtml(String(r.ts || "").replace("T", " ").slice(0, 19)) },
+      { label: "前 → 后", cls: "num", render: (r) => `${fmtNum(r.before_bal)} → ${fmtNum(r.after_bal)}` },
+      { label: "充值额", cls: "num", render: (r) => badge(`+${fmtNum(r.delta)} ${r.unit || ""}`, "ok") },
+      { label: "付款人", render: (r) => escHtml(r.payer || "—") },
+      { label: "备注", cls: "clip", render: (r) => escHtml(r.note || "—") },
+    ],
+    fields: [
+      { key: "source", label: "能源类型", type: "select", options: [["elec", "电费"], ["gas", "燃气"]], def: "elec" },
+      { key: "ts", label: "充值时间（ISO）", type: "text", def: nowLocalIsoSec, placeholder: "YYYY-MM-DDTHH:MM:SS" },
+      { key: "before_bal", label: "充值前余额 *", type: "number", step: "0.01", min: "0", required: true },
+      { key: "after_bal", label: "充值后余额（可留空）", type: "number", step: "0.01", min: "0" },
+      { key: "delta", label: "充值额度（留空自动算）", type: "number", step: "0.01", min: "0.01" },
+      { key: "unit", label: "单位（留空自动）", type: "text", placeholder: "度 / 元" },
+      { key: "payer", label: "付款人", type: "text", placeholder: "如 张三" },
+      { key: "note", label: "备注", type: "text", full: true, placeholder: "如 微信生活缴费" },
+    ],
+    kpis: (s) => [
+      ["累计充值笔数", s.total ?? 0, "含自动识别与人工登记"],
+      ["累计电费充值", `${fmtNum(s.elec_total)} 度`, "历史合计"],
+      ["累计燃气充值", `¥${fmtNum(s.gas_total)}`, "历史合计"],
+    ],
+  },
+  roommates: {
+    label: "室友档案",
+    filters: [
+      { key: "is_active", type: "select", options: [["", "全部状态"], ["1", "在寝"], ["0", "已搬离/暂离"]] },
+    ],
+    columns: [
+      { label: "ID", render: (r) => r.id },
+      { label: "姓名", render: (r) => `<b>${escHtml(r.name)}</b>` },
+      { label: "床位", render: (r) => escHtml(r.bed_no || "—") },
+      { label: "联系方式", render: (r) => escHtml(r.contact || "—") },
+      { label: "分摊权重", cls: "num", render: (r) => fmtNum(r.weight) },
+      { label: "状态", render: (r) => (r.is_active ? badge("在寝", "ok") : badge("停用", "unk")) },
+      { label: "备注", cls: "clip", render: (r) => escHtml(r.note || "—") },
+    ],
+    fields: [
+      { key: "name", label: "室友姓名 *", type: "text", required: true, placeholder: "如 李华" },
+      { key: "bed_no", label: "床位号", type: "text", placeholder: "如 1号床" },
+      { key: "contact", label: "联系方式（仅存本地）", type: "text", placeholder: "微信号 / 手机号" },
+      { key: "weight", label: "分摊权重", type: "number", step: "0.1", min: "0.1", max: "10", def: "1" },
+      { key: "is_active", label: "当前状态", type: "select", options: [["1", "在寝（参与分摊）"], ["0", "暂离/搬离"]], def: "1", bool: true },
+      { key: "note", label: "备注", type: "text", placeholder: "如 负责缴燃气" },
+    ],
+    kpis: (s) => [
+      ["档案总人数", s.total ?? 0, "含历史成员"],
+      ["当前在寝人数", s.active_count ?? 0, "参与 AA 分摊"],
+      ["有效总权重", fmtNum(s.active_weight), "用于按权重核算"],
+    ],
+  },
+  alert_rules: {
+    label: "告警规则",
+    filters: [
+      { key: "source", type: "select", options: [["", "全部对象"], ["elec", "电费"], ["gas", "燃气"], ["system", "系统"]] },
+      { key: "level", type: "select", options: [["", "全部级别"], ["info", "提示"], ["low", "预警"], ["critical", "告急"]] },
+      { key: "enabled", type: "select", options: [["", "全部状态"], ["1", "已启用"], ["0", "已禁用"]] },
+    ],
+    columns: [
+      { label: "ID", render: (r) => r.id },
+      { label: "规则名称", render: (r) => `<b>${escHtml(r.name)}</b>` },
+      { label: "对象", render: (r) => escHtml(SRC_LABEL[r.source] || r.source) },
+      { label: "条件", render: (r) => `${escHtml(METRIC_LABEL[r.metric] || r.metric)} ${CMP_LABEL[r.comparator] || r.comparator} ${fmtNum(r.threshold)}` },
+      { label: "级别", render: (r) => { const m = LVL_META[r.level] || [r.level, "unk"]; return badge(m[0], m[1]); } },
+      { label: "渠道标签", render: (r) => escHtml(r.channel || "默认") },
+      { label: "状态", render: (r) => (r.enabled ? badge("启用", "ok") : badge("禁用", "unk")) },
+    ],
+    fields: [
+      { key: "name", label: "规则名称 *", type: "text", required: true, placeholder: "如 电费低余额预警" },
+      { key: "source", label: "监控对象", type: "select", options: [["elec", "电费"], ["gas", "燃气"], ["system", "系统"]], def: "elec" },
+      { key: "metric", label: "监控指标", type: "select", options: [["balance", "剩余余额"], ["hourly_usage", "小时耗电"], ["token_ttl", "Token 剩余"], ["custom", "自定义"]], def: "balance" },
+      { key: "comparator", label: "比较符", type: "select", options: [["lt", "小于 (<)"], ["lte", "小于等于 (≤)"], ["gt", "大于 (>)"], ["gte", "大于等于 (≥)"]], def: "lt" },
+      { key: "threshold", label: "阈值 *", type: "number", step: "0.01", min: "0", required: true },
+      { key: "level", label: "告警级别", type: "select", options: [["info", "提示"], ["low", "预警"], ["critical", "告急"]], def: "low" },
+      { key: "channel", label: "渠道标签（逗号分隔）", type: "text", placeholder: "wecom,bark / 留空" },
+      { key: "enabled", label: "是否启用", type: "select", options: [["1", "启用"], ["0", "禁用"]], def: "1", bool: true },
+      { key: "note", label: "备注", type: "text", placeholder: "规则说明" },
+    ],
+    kpis: (s) => [
+      ["规则总数", s.total ?? 0, "不含任何密钥"],
+      ["已启用规则", s.enabled_count ?? 0, "当前生效"],
+      ["启用中的告急规则", s.critical_count ?? 0, "最高优先级"],
+    ],
+  },
+  alert_logs: {
+    label: "告警与事件日志",
+    filters: [
+      { key: "source", type: "select", options: [["", "全部来源"], ["elec", "电费"], ["gas", "燃气"], ["system", "系统"]] },
+      { key: "level", type: "select", options: [["", "全部级别"], ["info", "提示"], ["low", "预警"], ["critical", "告急"], ["error", "错误"]] },
+      { key: "status", type: "select", options: [["", "全部状态"], ["open", "待处理"], ["resolved", "已核销"]] },
+    ],
+    columns: [
+      { label: "ID", render: (r) => r.id },
+      { label: "级别", render: (r) => { const m = LVL_META[r.level] || [r.level, "unk"]; return badge(m[0], m[1]); } },
+      { label: "来源/类型", render: (r) => `${escHtml(SRC_LABEL[r.source] || r.source)} · ${escHtml(CAT_LABEL[r.category] || r.category)}` },
+      { label: "标题", cls: "clip", render: (r) => `<b>${escHtml(r.title)}</b>` },
+      { label: "发生时间", render: (r) => escHtml(String(r.occurred_at || "").replace("T", " ").slice(0, 19)) },
+      { label: "状态", render: (r) => (r.status === "resolved" ? badge("已核销", "ok") : badge("待处理", "low")) },
+      { label: "处理备注", cls: "clip", render: (r) => escHtml(r.note || "—") },
+    ],
+    fields: [
+      { key: "title", label: "事件标题 *", type: "text", required: true, placeholder: "如 宿舍电量低于预警阈值" },
+      { key: "source", label: "来源", type: "select", options: [["elec", "电费"], ["gas", "燃气"], ["system", "系统"]], def: "elec" },
+      { key: "level", label: "级别", type: "select", options: [["info", "提示"], ["low", "预警"], ["critical", "告急"], ["error", "错误"]], def: "low" },
+      { key: "category", label: "事件类型", type: "select", options: [["balance", "余额"], ["spike", "异常高耗"], ["auth", "凭据失效"], ["query", "查询失败"], ["maintenance", "维护窗口"], ["manual", "人工登记"]], def: "manual" },
+      { key: "occurred_at", label: "发生时间（ISO）", type: "text", def: nowLocalIsoSec, placeholder: "YYYY-MM-DDTHH:MM:SS" },
+      { key: "status", label: "处理状态", type: "select", options: [["open", "待处理"], ["resolved", "已核销"]], def: "open" },
+      { key: "detail", label: "事件详情", type: "textarea", full: true, placeholder: "详细描述或告警内容" },
+      { key: "note", label: "处理/核销备注", type: "text", full: true, placeholder: "如 已充值 100 元并确认恢复" },
+    ],
+    kpis: (s) => [
+      ["事件总数", s.total ?? 0, `已核销 ${s.resolved_count ?? 0} 条`],
+      ["待处理事件", s.open_count ?? 0, "点击行内「核销」快速关闭"],
+      ["紧急未处理", s.urgent_open ?? 0, "告急 / 错误级别"],
+    ],
+  },
+};
+
+function renderCrudFilters() {
+  const schema = CRUD_SCHEMAS[crudRes];
+  const box = $("crudFilters");
+  box.innerHTML = schema.filters.map((f) => {
+    if (f.type === "select") {
+      const opts = f.options.map(([v, t]) => `<option value="${escHtml(v)}">${escHtml(t)}</option>`).join("");
+      return `<select data-fkey="${escHtml(f.key)}">${opts}</select>`;
+    }
+    return `<input type="date" data-fkey="${escHtml(f.key)}" title="${escHtml(f.title || "")}">`;
+  }).join("");
+  box.querySelectorAll("select,input").forEach((el) => {
+    el.addEventListener("change", () => { crudOffset = 0; loadCrudList(); });
+  });
+}
+
+function renderCrudFormFields(item = null) {
+  const schema = CRUD_SCHEMAS[crudRes];
+  const box = $("crudFormFields");
+  box.innerHTML = schema.fields.map((f) => {
+    let val = "";
+    if (item && item[f.key] !== undefined && item[f.key] !== null) {
+      val = f.bool ? (item[f.key] ? "1" : "0") : String(item[f.key]);
+    } else if (f.def !== undefined) {
+      val = typeof f.def === "function" ? f.def() : String(f.def);
+    }
+    const cls = f.full ? "field field-full" : "field";
+    const fid = `cf_${f.key}`;
+    if (f.type === "select") {
+      const opts = f.options.map(([v, t]) => `<option value="${escHtml(v)}"${String(v) === val ? " selected" : ""}>${escHtml(t)}</option>`).join("");
+      return `<div class="${cls}"><label for="${fid}">${escHtml(f.label)}</label><select id="${fid}" data-key="${escHtml(f.key)}">${opts}</select></div>`;
+    }
+    if (f.type === "textarea") {
+      return `<div class="${cls}"><label for="${fid}">${escHtml(f.label)}</label><textarea id="${fid}" data-key="${escHtml(f.key)}" placeholder="${escHtml(f.placeholder || "")}">${escHtml(val)}</textarea></div>`;
+    }
+    const attrs = [
+      `id="${fid}"`, `type="${f.type}"`, `data-key="${escHtml(f.key)}"`, `value="${escHtml(val)}"`,
+      f.step ? `step="${f.step}"` : "", f.min !== undefined ? `min="${f.min}"` : "",
+      f.max !== undefined ? `max="${f.max}"` : "", f.placeholder ? `placeholder="${escHtml(f.placeholder)}"` : "",
+      f.required ? "required" : "",
+    ].filter(Boolean).join(" ");
+    return `<div class="${cls}"><label for="${fid}">${escHtml(f.label)}</label><input ${attrs}></div>`;
+  }).join("");
+}
+
+function openCrudForm(item = null) {
+  const schema = CRUD_SCHEMAS[crudRes];
+  crudEditId = item ? item.id : null;
+  $("crudFormTitle").textContent = item ? `编辑${schema.label} #${item.id}` : `新增${schema.label}`;
+  renderCrudFormFields(item);
+  $("crudForm").classList.add("show");
+  const first = $("crudFormFields").querySelector("input,select,textarea");
+  if (first) first.focus();
+}
+
+function closeCrudForm() {
+  crudEditId = null;
+  $("crudForm").classList.remove("show");
+}
+
+async function loadCrudOverview() {
+  try {
+    const res = await fetch("/api/crud/overview", { cache: "no-store" });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok || !body.modules) return;
+    Object.entries(body.modules).forEach(([k, info]) => {
+      const el = $(`cnt-${k}`);
+      if (el) el.textContent = info.summary && info.summary.total !== undefined ? info.summary.total : "-";
+    });
+  } catch { /* 静默忽略计数刷新失败 */ }
+}
+
+async function loadCrudList() {
+  const schema = CRUD_SCHEMAS[crudRes];
+  const qs = new URLSearchParams({ limit: String(CRUD_LIMIT), offset: String(crudOffset) });
+  const kw = $("crudKeyword").value.trim();
+  if (kw) qs.set("q", kw);
+  $("crudFilters").querySelectorAll("[data-fkey]").forEach((el) => {
+    const v = el.value.trim();
+    if (v !== "") qs.set(el.getAttribute("data-fkey"), v);
+  });
+  const colSpan = schema.columns.length + 1;
+  $("crudThead").innerHTML = `<tr>${schema.columns.map((c) => `<th>${escHtml(c.label)}</th>`).join("")}<th>操作</th></tr>`;
+  $("crudTbody").innerHTML = `<tr><td colspan="${colSpan}" style="text-align:center;color:var(--faint);padding:20px">加载中…</td></tr>`;
+  try {
+    const res = await fetch(`/api/crud/${crudRes}?${qs.toString()}`, { cache: "no-store" });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.message || `HTTP ${res.status}`);
+    const items = body.items || [];
+    crudTotal = Number(body.total || 0);
+    crudItemsById = new Map(items.map((it) => [Number(it.id), it]));
+    const cntEl = $(`cnt-${crudRes}`);
+    if (cntEl && body.summary && body.summary.total !== undefined) cntEl.textContent = body.summary.total;
+    const kpis = schema.kpis(body.summary || {});
+    $("crudKpis").innerHTML = kpis.map(([kl, kv, ks], idx) => (
+      `<div class="kpi${idx === 0 ? " hl" : ""}"><div class="kl">${escHtml(kl)}</div><div class="kv">${escHtml(kv)}</div><div class="ks">${escHtml(ks)}</div></div>`
+    )).join("");
+    if (!items.length) {
+      $("crudTbody").innerHTML = `<tr><td colspan="${colSpan}" style="text-align:center;color:var(--faint);padding:22px">暂无符合条件的记录，可点击右上角「＋ 新增记录」</td></tr>`;
+    } else {
+      $("crudTbody").innerHTML = items.map((row) => {
+        const tds = schema.columns.map((c) => `<td${c.cls ? ` class="${c.cls}"` : ""}>${c.render(row)}</td>`).join("");
+        let extra = "";
+        if (crudRes === "alert_logs") {
+          extra = row.status === "resolved"
+            ? `<button type="button" class="btn-mini" data-act="reopen" data-id="${row.id}">重开</button>`
+            : `<button type="button" class="btn-mini ok" data-act="resolve" data-id="${row.id}">核销</button>`;
+        }
+        return `<tr>${tds}<td><div class="crud-ops">${extra}<button type="button" class="btn-mini" data-act="edit" data-id="${row.id}">编辑</button><button type="button" class="btn-mini danger" data-act="del" data-id="${row.id}">删除</button></div></td></tr>`;
+      }).join("");
+    }
+    const startIdx = crudTotal ? crudOffset + 1 : 0;
+    const endIdx = Math.min(crudOffset + items.length, crudTotal);
+    $("crudPageInfo").textContent = `显示 ${startIdx}–${endIdx} / 共 ${crudTotal} 条记录`;
+    $("crudPrevBtn").disabled = crudOffset <= 0;
+    $("crudNextBtn").disabled = crudOffset + CRUD_LIMIT >= crudTotal;
+  } catch (err) {
+    $("crudTbody").innerHTML = `<tr><td colspan="${colSpan}" style="text-align:center;color:#fca5a5;padding:20px">加载失败：${escHtml(err.message)}</td></tr>`;
+    toast("加载数据失败：" + err.message, "err");
+  }
+}
+
+function switchCrudTab(res) {
+  if (!CRUD_SCHEMAS[res]) return;
+  crudRes = res;
+  crudOffset = 0;
+  closeCrudForm();
+  $("crudKeyword").value = "";
+  $("crudTabs").querySelectorAll(".crud-tab").forEach((b) => b.classList.toggle("on", b.getAttribute("data-res") === res));
+  renderCrudFilters();
+  loadCrudList();
+}
+
+$("openCrudBtn").addEventListener("click", () => {
+  $("crudModal").classList.add("show");
+  loadCrudOverview();
+  switchCrudTab(crudRes);
+});
+$("closeCrudBtn").addEventListener("click", () => $("crudModal").classList.remove("show"));
+$("crudModal").addEventListener("click", (ev) => {
+  if (ev.target === $("crudModal")) $("crudModal").classList.remove("show");
+});
+$("crudTabs").querySelectorAll(".crud-tab").forEach((btn) => {
+  btn.addEventListener("click", () => switchCrudTab(btn.getAttribute("data-res")));
+});
+$("crudSearchBtn").addEventListener("click", () => { crudOffset = 0; loadCrudList(); });
+$("crudKeyword").addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); crudOffset = 0; loadCrudList(); } });
+$("crudResetBtn").addEventListener("click", () => {
+  $("crudKeyword").value = "";
+  $("crudFilters").querySelectorAll("[data-fkey]").forEach((el) => { el.value = ""; });
+  crudOffset = 0;
+  loadCrudList();
+});
+$("crudAddBtn").addEventListener("click", () => openCrudForm(null));
+$("crudFormCloseBtn").addEventListener("click", closeCrudForm);
+$("crudCancelBtn").addEventListener("click", closeCrudForm);
+$("crudPrevBtn").addEventListener("click", () => { if (crudOffset > 0) { crudOffset = Math.max(0, crudOffset - CRUD_LIMIT); loadCrudList(); } });
+$("crudNextBtn").addEventListener("click", () => { if (crudOffset + CRUD_LIMIT < crudTotal) { crudOffset += CRUD_LIMIT; loadCrudList(); } });
+
+$("crudForm").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const schema = CRUD_SCHEMAS[crudRes];
+  const payload = {};
+  schema.fields.forEach((f) => {
+    const el = $(`cf_${f.key}`);
+    if (!el) return;
+    const raw = el.value;
+    if (f.bool) {
+      payload[f.key] = raw === "1";
+    } else if (f.type === "number") {
+      if (raw !== "") payload[f.key] = Number(raw);
+      else if (!f.required && crudEditId === null) payload[f.key] = "";
+    } else {
+      payload[f.key] = raw;
+    }
+  });
+  if (crudRes === "recharges" && crudEditId !== null) {
+    const prev = crudItemsById.get(crudEditId);
+    if (prev && payload.delta === prev.delta && (payload.before_bal !== prev.before_bal || payload.after_bal !== prev.after_bal)) {
+      delete payload.delta;
+    }
+  }
+  const btn = $("crudSaveBtn");
+  btn.disabled = true; btn.classList.add("loading");
+  try {
+    const url = crudEditId !== null ? `/api/crud/${crudRes}/${crudEditId}` : `/api/crud/${crudRes}`;
+    const method = crudEditId !== null ? "PUT" : "POST";
+    const res = await fetch(url, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      toast("保存失败：" + (body.message || `HTTP ${res.status}`), "err");
+      return;
+    }
+    toast(body.message || "保存成功", "ok");
+    closeCrudForm();
+    loadCrudList();
+    loadCrudOverview();
+    if (crudRes === "samples" || crudRes === "recharges") fetchStatus();
+  } catch (err) {
+    toast("请求失败：" + err.message, "err");
+  } finally {
+    btn.disabled = false; btn.classList.remove("loading");
+  }
+});
+
+$("crudTbody").addEventListener("click", async (ev) => {
+  const btn = ev.target.closest("button[data-act]");
+  if (!btn) return;
+  const act = btn.getAttribute("data-act");
+  const id = Number(btn.getAttribute("data-id"));
+  const item = crudItemsById.get(id);
+  if (act === "edit" && item) {
+    openCrudForm(item);
+    return;
+  }
+  if (act === "resolve" || act === "reopen") {
+    try {
+      const nextStatus = act === "resolve" ? "resolved" : "open";
+      const res = await fetch(`/api/crud/alert_logs/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.message || `HTTP ${res.status}`);
+      toast(nextStatus === "resolved" ? `已核销事件 #${id}` : `已重新打开事件 #${id}`, "ok");
+      loadCrudList();
+    } catch (err) {
+      toast("操作失败：" + err.message, "err");
+    }
+    return;
+  }
+  if (act === "del") {
+    const label = CRUD_SCHEMAS[crudRes].label;
+    if (!window.confirm(`确定要删除这条${label}（ID #${id}）吗？此操作不可撤销。`)) return;
+    try {
+      const res = await fetch(`/api/crud/${crudRes}/${id}`, { method: "DELETE" });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.message || `HTTP ${res.status}`);
+      toast(body.message || `已删除 #${id}`, "ok");
+      if (crudEditId === id) closeCrudForm();
+      if (crudOffset > 0 && crudItemsById.size <= 1) crudOffset = Math.max(0, crudOffset - CRUD_LIMIT);
+      loadCrudList();
+      loadCrudOverview();
+      if (crudRes === "samples" || crudRes === "recharges") fetchStatus();
+    } catch (err) {
+      toast("删除失败：" + err.message, "err");
+    }
+  }
+});
+
 bindChartHover("chart");
 bindChartHover("gasChart");
 window.addEventListener("resize", () => {

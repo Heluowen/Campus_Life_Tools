@@ -18,6 +18,11 @@
     POST /api/query_gas   → 只刷新燃气
     POST /api/price       → 修改并持久化电费单价（ELEC_PRICE）
     POST /api/import_curl → 粘贴 cURL 或港华响应 JSON 快速热更新 .env 凭据
+    GET  /api/crud/overview        → 5 个数据管理模块的汇总统计
+    GET  /api/crud/<res>[/<id>]    → 查询列表/单条（res: samples|recharges|roommates|alert_rules|alert_logs）
+    POST /api/crud/<res>           → 新增记录
+    PUT  /api/crud/<res>/<id>      → 修改记录
+    DELETE /api/crud/<res>/<id>    → 删除记录
 """
 from __future__ import annotations
 
@@ -40,6 +45,12 @@ import history_db  # noqa: E402
 import main as m  # noqa: E402
 from config import ConfigError, PUSH_CHANNELS, load_settings, update_env, update_env_many  # noqa: E402
 from notifier import NotifyError, send_notification  # noqa: E402
+from repositories import (  # noqa: E402
+    DEFAULT_MANAGER,
+    DuplicateRecordError,
+    RecordNotFoundError,
+    ValidationError,
+)
 
 MAX_BODY_BYTES = 1024 * 256  # 256 KB，防意外大包
 GAS_REFRESH_AGE_SECONDS = 5400.0  # 90 分钟主动续期线
@@ -135,13 +146,21 @@ def _gas_token_status(settings) -> dict:
 def _status_payload() -> dict:
     settings = load_settings()
     state = m._load_state()
+    if state:
+        history_db.sync_from_state(
+            state,
+            elec_min_recharge=m.ELEC_RECHARGE_MIN_DELTA,
+            gas_min_recharge=m.GAS_RECHARGE_MIN_DELTA,
+        )
     price = settings.api.price
     bal = state.get("last_balance")
     balance_yuan = round(bal * price, 2) if price > 0 and isinstance(bal, (int, float)) else None
-    elec_hist = state.get("history") or []
-    gas_hist = state.get("gas_history") or []
-    elec_recharges = _merge_recharges(state.get("elec_recharges"), elec_hist, m.ELEC_RECHARGE_MIN_DELTA, "度")
-    gas_recharges = _merge_recharges(state.get("gas_recharges"), gas_hist, m.GAS_RECHARGE_MIN_DELTA, "元")
+    # 图表与充值标记统一以 SQLite 长期归档为准，避免 state.json 截断/重建导致历史曲线丢失，
+    # 同时确保「数据管理」中的手工增删改能即时反映到面板图表。
+    elec_hist = history_db.load_chart_history("elec")
+    gas_hist = history_db.load_chart_history("gas")
+    elec_recharges = history_db.load_recharges("elec")
+    gas_recharges = history_db.load_recharges("gas")
     return {
         "balance": bal,
         "unit": "度",
@@ -395,6 +414,41 @@ def _import_curl(raw_text: str) -> dict:
     }
 
 
+def _parse_crud_route(path: str) -> tuple[str, int | None] | None:
+    """解析 /api/crud/<resource>[/<id>] 路径，返回 (resource, record_id) 或 None。"""
+    prefix = "/api/crud/"
+    if not path.startswith(prefix):
+        return None
+    rel = path[len(prefix):].rstrip("/")
+    if not rel:
+        return None
+    parts = rel.split("/")
+    if len(parts) > 2 or any(not p for p in parts):
+        return None
+    resource = parts[0]
+    if len(parts) == 1:
+        return resource, None
+    try:
+        record_id = int(parts[1])
+    except ValueError as exc:
+        raise ValidationError(f"记录 ID 无效：{parts[1]!r}") from exc
+    if record_id <= 0:
+        raise ValidationError("记录 ID 必须是正整数")
+    return resource, record_id
+
+
+def _send_crud_error(handler: BaseHTTPRequestHandler, exc: Exception) -> None:
+    if isinstance(exc, DuplicateRecordError):
+        _send_json(handler, 409, {"error": "conflict", "message": str(exc)})
+    elif isinstance(exc, (ValidationError, ValueError, TypeError)):
+        _send_json(handler, 400, {"error": "bad-request", "message": str(exc)})
+    elif isinstance(exc, (RecordNotFoundError, KeyError)):
+        msg = exc.args[0] if exc.args else str(exc)
+        _send_json(handler, 404, {"error": "not-found", "message": str(msg)})
+    else:
+        _send_json(handler, 500, {"error": "internal", "message": str(exc)})
+
+
 def _read_json_body(handler: BaseHTTPRequestHandler) -> dict:
     length = int(handler.headers.get("Content-Length") or 0)
     if length < 0 or length > MAX_BODY_BYTES:
@@ -523,6 +577,31 @@ class Handler(BaseHTTPRequestHandler):
                 return _send_json(self, 400, {"error": "bad-request", "message": str(exc)})
             except Exception as exc:  # noqa: BLE001
                 return _send_json(self, 500, {"error": "internal", "message": str(exc)})
+        if path == "/api/crud/overview":
+            try:
+                _ensure_archive_synced()
+                return _send_json(self, 200, {"ok": True, "modules": DEFAULT_MANAGER.overview()})
+            except Exception as exc:  # noqa: BLE001
+                return _send_crud_error(self, exc)
+        if path.startswith("/api/crud/"):
+            try:
+                route = _parse_crud_route(path)
+                if route is None:
+                    return _send_json(self, 404, {"error": "not-found", "message": "无效的 CRUD 接口路径"})
+                resource, record_id = route
+                repo = DEFAULT_MANAGER.get_repository(resource)
+                if resource in ("samples", "recharges"):
+                    _ensure_archive_synced()
+                if record_id is not None:
+                    return _send_json(self, 200, {"ok": True, "item": repo.get(record_id).to_dict()})
+                qs = parse_qs(parsed.query)
+                keyword = (qs.get("q") or [""])[0]
+                limit = int((qs.get("limit") or ["100"])[0])
+                offset = int((qs.get("offset") or ["0"])[0])
+                filters = {k: vals[0] for k, vals in qs.items() if k not in ("q", "limit", "offset") and vals}
+                return _send_json(self, 200, {"ok": True, **repo.list(keyword=keyword, filters=filters, limit=limit, offset=offset)})
+            except Exception as exc:  # noqa: BLE001
+                return _send_crud_error(self, exc)
         return _send_json(self, 404, {"error": "not found"})
 
     def do_POST(self) -> None:  # noqa: N802
@@ -591,6 +670,64 @@ class Handler(BaseHTTPRequestHandler):
                 return _send_json(self, 400, {"error": "bad-request", "message": str(exc)})
             except Exception as exc:  # noqa: BLE001
                 return _send_json(self, 500, {"error": "internal", "message": str(exc)})
+        if path.startswith("/api/crud/"):
+            try:
+                route = _parse_crud_route(path)
+                if route is None or route[1] is not None or route[0] == "overview":
+                    return _send_json(self, 404, {"error": "not-found", "message": "无效的新增接口路径"})
+                repo = DEFAULT_MANAGER.get_repository(route[0])
+                data = _read_json_body(self)
+                created = repo.create(data)
+                return _send_json(
+                    self,
+                    201,
+                    {"ok": True, "item": created.to_dict(), "message": f"已新增{repo.display_name}：{created.display_label()}"},
+                )
+            except Exception as exc:  # noqa: BLE001
+                return _send_crud_error(self, exc)
+        return _send_json(self, 404, {"error": "not found"})
+
+    def do_PUT(self) -> None:  # noqa: N802
+        if not _is_allowed_local_origin(self):
+            return _send_json(self, 403, {"error": "forbidden", "message": "拒绝非本机来源请求（防 CSRF / DNS Rebinding）"})
+        path = self.path.split("?")[0]
+        if path.startswith("/api/crud/"):
+            try:
+                route = _parse_crud_route(path)
+                if route is None or route[1] is None or route[0] == "overview":
+                    return _send_json(self, 404, {"error": "not-found", "message": "无效的修改接口路径"})
+                resource, record_id = route
+                repo = DEFAULT_MANAGER.get_repository(resource)
+                data = _read_json_body(self)
+                updated = repo.update(record_id, data)
+                return _send_json(
+                    self,
+                    200,
+                    {"ok": True, "item": updated.to_dict(), "message": f"已更新{repo.display_name} #{record_id}"},
+                )
+            except Exception as exc:  # noqa: BLE001
+                return _send_crud_error(self, exc)
+        return _send_json(self, 404, {"error": "not found"})
+
+    def do_DELETE(self) -> None:  # noqa: N802
+        if not _is_allowed_local_origin(self):
+            return _send_json(self, 403, {"error": "forbidden", "message": "拒绝非本机来源请求（防 CSRF / DNS Rebinding）"})
+        path = self.path.split("?")[0]
+        if path.startswith("/api/crud/"):
+            try:
+                route = _parse_crud_route(path)
+                if route is None or route[1] is None or route[0] == "overview":
+                    return _send_json(self, 404, {"error": "not-found", "message": "无效的删除接口路径"})
+                resource, record_id = route
+                repo = DEFAULT_MANAGER.get_repository(resource)
+                removed = repo.delete(record_id)
+                return _send_json(
+                    self,
+                    200,
+                    {"ok": True, **removed, "message": f"已删除{repo.display_name} #{record_id}"},
+                )
+            except Exception as exc:  # noqa: BLE001
+                return _send_crud_error(self, exc)
         return _send_json(self, 404, {"error": "not found"})
 
     def log_message(self, fmt: str, *args) -> None:  # noqa: D401

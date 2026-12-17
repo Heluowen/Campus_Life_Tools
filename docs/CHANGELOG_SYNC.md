@@ -230,6 +230,39 @@
 2. **修复窄柱圆角反转 Bug**：移除硬编码左右 `-2px` 与固定 `r=5`，改为安全几何约束 `drawW >= 3` 且 `r = min(4, bh/2, drawW/2)`，并增加悬停柱体高亮描边与时间段提示（`M/D HH:00~HH:00`）。
 3. **修复坐标轴观感**：顶部留白增至 `padT = 24` 解决左上角单位与顶刻度重叠；跨天视图 X 轴改为均匀分布 5 个 `M/D HH:00` 日期刻度。
 
+---
+
+## 10. 增量更新记录（2026-12-18：托盘去重激活、启动脚本加固、OOP 封装与 5 模块 CRUD 数据管理中心）
+
+在 `0f30afe` 基础上合并 2026-11-30、2026-12-13 与 2026-12-18 三批本地更新（`pytest -v tests` — **37 passed**）：
+
+### 10.1 系统托盘唤起 WebUI 去重激活（2026-11-30）
+- **`tray.py` / `tests/test_core.py` / `README.md`**：
+  - 新增 `focus_or_open_webui()`：优先通过窗口标题（`校园生活监控`）检索并置顶已打开的 WebUI 窗口；未命中时若本机已安装可选依赖 `uiautomation`，进一步扫描 Edge/Chrome/Firefox 后台标签页并切换激活；均未找到时才调用 `webbrowser.open()` 新开页面；
+  - `CampusTrayApp.open_webui()` 新增 `_open_lock` 互斥与 `1.2s` 快速连点防抖；补充 `test_tray_focus_or_open_webui_dedup` 覆盖全部 4 种路径。
+
+### 10.2 Windows 批处理编码与 Python 依赖自动探测修复（2026-12-13）
+- **`start.bat` / `stop.bat` / `install_autostart.bat` / `uninstall_autostart.bat`**：
+  - 全部重写为**纯 ASCII + CRLF**，彻底消除 `chcp 65001` 下 `cmd.exe` 多字节偏移导致的语法截断报错；
+  - `start.bat` 与 `install_autostart.bat` 新增 `:try_py` 子过程遍历 `where pythonw.exe`，自动选用首个已安装 `httpx` + `dotenv` 的解释器；启动前缺失核心依赖时快速报错退出，缺失 `pystray`/`PIL` 时给出警告并跳过托盘启动。
+
+### 10.3 OOP 面向对象封装与 5 模块 SQLite CRUD 数据管理中心（2026-12-18）
+1. **能源数据源与推送通道 OOP 重构**（新增 `energy_sources.py`，重构 `notifier.py`）
+   - `energy_sources.py` 在不改动 `query_elec.py` / `query_gas.py` 底层协议的前提下，提供 `EnergyReading` 数据对象、`BaseEnergySource` 抽象基类（`ElecEnergySource` / `GasEnergySource`）、`create_sources()` 工厂与单源异常隔离的 `poll_all_sources()`；
+   - `notifier.py` 引入 `BaseNotifier` 抽象基类（模板方法 `send()`）与 `WeComNotifier` / `PushPlusNotifier` / `ServerChanNotifier` / `BarkNotifier` 子类、`create_notifier()` 工厂及 `NotificationDispatcher` 分发器，同时保留 `_send_*` / `_SENDERS` / `send_notification` 向下兼容。
+2. **SQLite 表结构增量迁移与 5 模块 CRUD 仓储层**（`history_db.py`、新增 `repositories.py`、`main.py`）
+   - `history_db.py` 新增幂等 `_migrate_schema()`，为 `samples` 补齐 `note` 列、为 `recharges` 补齐 `payer`/`note` 列，并新增 `roommates`、`alert_rules`、`alert_logs` 与防回填墓碑表 `deleted_keys`（手工删除/改时间戳后，`sync_from_state()` 不会从 `state.json` 复活旧记录）；
+   - 新增 `load_chart_history()`（同小时连续同余额折叠）与 `load_recharges()`；
+   - `repositories.py` 基于 `BaseRecord` / `BaseRepository(ABC, Generic[T])` 与 `DataManager` 门面实现 5 个模块完整增删改查、参数校验（含 `math.isfinite()`、枚举/渠道/日期白名单、参数化 SQL）与汇总统计：`SampleRepository`、`RechargeRepository`（支持自动推导 `delta`/`after_bal`）、`RoommateRepository`、`AlertRuleRepository`（不存密钥）、`AlertLogRepository`（支持核销/重开生命周期）；
+   - `main.py` 新增 `_log_alert_event()`，在正式运行触发余额预警、异常高耗、凭据失效、查询失败及首次进入燃气维护窗口时自动写入 `alert_logs`（异常隔离，不阻断主流程）。
+3. **Web REST API、数据管理弹窗与长周期趋势图**（`web/server.py` / `web/static/index.html`）
+   - `web/server.py` 新增 `GET /api/crud/overview` 与 `GET/POST/PUT/DELETE /api/crud/<res>[/<id>]`，`POST`/`PUT`/`DELETE` 全部强制执行 `_is_allowed_local_origin()` 本机 CSRF 校验；`_status_payload()` 改为先同步再统一从 SQLite 归档读取完整曲线与充值流水，避免 `state.json` 截断丢历史并即时反映 CRUD 修改；
+   - `web/static/index.html` 顶栏新增「🗂️ 数据管理」弹窗（5 模块页签计数、KPI 汇总、筛选/搜索/分页、新增/编辑/删除及告警日志行内核销/重开，全字段 `escHtml()` 转义）；
+   - 电费趋势图新增 `30 天` / `全部` 视图（燃气新增 `30 天` / `全部`），按跨度自适应分桶（小时 → 3/6/12 小时 → 天 → 2 天 → 周）与跨年日期刻度；`estDays()` 改为优先基于最近 7 天消耗速率估算。
+4. **新增单元测试**（新增 `tests/test_crud_oop.py`）
+   - 补充 12 个离线测试，覆盖旧库增量迁移、5 模块 CRUD 与墓碑防回填、`DataManager`、`notifier` / `energy_sources` OOP 多态、`main.py` 事件入库、Web REST API 全链路与 CSRF 拦截、以及 `state.json` 截断后从 SQLite 读取历史曲线。
+
+
 
 
 
