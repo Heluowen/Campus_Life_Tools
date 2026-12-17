@@ -1,18 +1,21 @@
 @echo off
+setlocal EnableExtensions
 chcp 65001 >nul 2>&1
-setlocal
 cd /d "%~dp0"
 
 echo ============================================
-echo   校园生活监控 - 安装 Windows 登录自启
+echo   Campus Life Monitor - Install AutoStart
 echo ============================================
 echo.
 
-REM Auto-detect pythonw.exe: .venv -> venv -> PYTHONW_EXE -> PATH
+REM Auto-detect pythonw.exe WITH required deps (httpx + dotenv)
 set "PYW="
 if exist "%~dp0.venv\Scripts\pythonw.exe" set "PYW=%~dp0.venv\Scripts\pythonw.exe"
 if not defined PYW if exist "%~dp0venv\Scripts\pythonw.exe" set "PYW=%~dp0venv\Scripts\pythonw.exe"
 if not defined PYW if defined PYTHONW_EXE set "PYW=%PYTHONW_EXE%"
+if not defined PYW (
+    for /f "delims=" %%p in ('where pythonw.exe 2^>nul') do call :try_py "%%p"
+)
 if not defined PYW (
     for /f "delims=" %%p in ('where pythonw.exe 2^>nul') do (
         if not defined PYW set "PYW=%%p"
@@ -20,7 +23,7 @@ if not defined PYW (
 )
 
 if not defined PYW (
-    echo [ERROR] 未找到 pythonw.exe，请先创建虚拟环境 .venv 或将 Python 加入 PATH，或设置环境变量 PYTHONW_EXE。
+    echo [ERROR] pythonw.exe not found. Please create .venv or add Python to PATH.
     if not defined NO_PAUSE pause
     exit /b 1
 )
@@ -30,12 +33,12 @@ if "%PROJ_DIR:~-1%"=="\" set "PROJ_DIR=%PROJ_DIR:~0,-1%"
 set "STARTUP_DIR=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"
 set "VBS_FILE=%STARTUP_DIR%\CampusLifeMonitor_AutoStart.vbs"
 
-echo [INFO] 使用解释器: "%PYW%"
-echo [INFO] 项目目录:   "%PROJ_DIR%"
-echo [INFO] 启动脚本:   "%VBS_FILE%"
+echo [INFO] Python:  "%PYW%"
+echo [INFO] Project: "%PROJ_DIR%"
+echo [INFO] Script:  "%VBS_FILE%"
 echo.
 
-REM Generate a silent VBScript launcher in the current user's Startup folder (no admin rights required, zero console flash)
+REM Generate a silent VBScript launcher in the current user's Startup folder (no admin rights required)
 > "%VBS_FILE%" (
     echo Set WshShell = CreateObject^("WScript.Shell"^)
     echo WshShell.CurrentDirectory = "%PROJ_DIR%"
@@ -45,16 +48,23 @@ REM Generate a silent VBScript launcher in the current user's Startup folder (no
 )
 
 if not exist "%VBS_FILE%" (
-    echo [ERROR] 写入启动文件夹失败，请检查权限。
+    echo [ERROR] Failed to write Startup script.
     if not defined NO_PAUSE pause
     exit /b 1
 )
 
-echo [OK] 已安装当前用户登录自启（无需管理员权限，无黑窗后台运行）：
-echo      开机登录后自动拉起：
-echo      1. 本地 Web 面板（http://127.0.0.1:8877）
-echo      2. 电费 + 燃气独立保活守护（keepalive.log）
-echo      3. Windows 系统托盘图标（悬停看余额，单击开面板）
+echo [OK] Installed Windows logon AutoStart (no admin, zero console window):
+echo      1. Local Web panel (http://127.0.0.1:8877)
+echo      2. Keepalive daemon (keepalive.log)
+echo      3. System tray icon (tray.py)
 echo.
-echo 如需卸载自启，请双击 uninstall_autostart.bat。
+echo To uninstall, double-click uninstall_autostart.bat.
 if not defined NO_PAUSE pause
+exit /b 0
+
+:try_py
+if defined PYW exit /b 0
+set "CAND=%~1"
+"%CAND:pythonw.exe=python.exe%" -c "import httpx, dotenv" >nul 2>&1
+if not errorlevel 1 set "PYW=%~1"
+exit /b 0
