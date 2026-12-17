@@ -826,3 +826,39 @@ def test_tray_snapshot_icon_lock_and_tooltip_limit(
         tray._release_lock()
     assert not (tmp_path / "tray.lock").exists()
     assert not (tmp_path / "tray.pid").exists()
+
+
+def test_tray_focus_or_open_webui_dedup(monkeypatch: pytest.MonkeyPatch) -> None:
+    import tray
+
+    opened_urls: list[str] = []
+    monkeypatch.setattr(tray.webbrowser, "open", lambda u: opened_urls.append(u) or True)
+
+    # 场景 1：已找到可见顶层窗口 -> 直接置顶激活，不新开浏览器页
+    monkeypatch.setattr(tray, "_find_window_by_title", lambda _m: 12345)
+    monkeypatch.setattr(tray, "_bring_hwnd_to_front", lambda h: h == 12345)
+    monkeypatch.setattr(tray, "_activate_background_browser_tab", lambda _m: False)
+    assert tray.focus_or_open_webui("http://127.0.0.1:8877") == "activated-window"
+    assert opened_urls == []
+
+    # 场景 2：窗口标题未命中（标签页在后台）-> 通过 UIA 切回已有标签页，不新开浏览器页
+    monkeypatch.setattr(tray, "_find_window_by_title", lambda _m: 0)
+    monkeypatch.setattr(tray, "_activate_background_browser_tab", lambda _m: True)
+    assert tray.focus_or_open_webui("http://127.0.0.1:8877") == "activated-tab"
+    assert opened_urls == []
+
+    # 场景 3：既无匹配窗口也无后台标签页 -> 拉起一个新页面
+    monkeypatch.setattr(tray, "_activate_background_browser_tab", lambda _m: False)
+    assert tray.focus_or_open_webui("http://127.0.0.1:8877") == "opened-new"
+    assert opened_urls == ["http://127.0.0.1:8877"]
+
+    # 场景 4：连点防抖：1.2s 内连续触发 open_webui 只执行一次
+    calls: list[str] = []
+    monkeypatch.setattr(tray, "_ensure_web_running", lambda _p: True)
+    monkeypatch.setattr(tray, "focus_or_open_webui", lambda u: calls.append(u) or "opened-new")
+    app = tray.CampusTrayApp(port=8877)
+    app.open_webui()
+    app.open_webui()
+    app.open_webui()
+    time.sleep(0.15)
+    assert len(calls) == 1

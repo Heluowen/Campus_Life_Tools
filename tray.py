@@ -41,6 +41,9 @@ _LOCK_FH = None
 
 _STALE_SECONDS = 32 * 60
 _TOOLTIP_MAX_LEN = 120  # Windows NOTIFYICONDATA.szTip 上限 128 字符（保留末尾 NUL）
+_WEBUI_TITLE_MARKER = "校园生活监控"
+_BROWSER_WINDOW_CLASSES = ("Chrome_WidgetWin_1", "MozillaWindowClass")
+_OPEN_DEBOUNCE_SECONDS = 1.2  # 防止极短时间双击/连点并发唤起多个页面
 
 _STATUS_COLORS = {
     "ok": ("#10b981", "#ecfdf5"),        # 翠绿
@@ -142,6 +145,133 @@ def _spawn_detached(args: list[str]) -> None:
         flags |= getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
         kwargs["creationflags"] = flags
     subprocess.Popen(args, **kwargs)  # noqa: S603 - 仅启动项目自身受控脚本
+
+
+def _bring_hwnd_to_front(hwnd: int) -> bool:
+    """将指定 Windows 顶层窗口还原并置顶激活（兼容最小化与后台窗口）。"""
+    if os.name != "nt" or not hwnd:
+        return False
+    try:
+        import ctypes
+
+        user32 = ctypes.windll.user32
+        kernel32 = ctypes.windll.kernel32
+        SW_RESTORE = 9
+        SW_SHOW = 5
+        if user32.IsIconic(hwnd):
+            user32.ShowWindow(hwnd, SW_RESTORE)
+        else:
+            user32.ShowWindow(hwnd, SW_SHOW)
+
+        fg_hwnd = user32.GetForegroundWindow()
+        cur_tid = kernel32.GetCurrentThreadId()
+        fg_tid = user32.GetWindowThreadProcessId(fg_hwnd, None) if fg_hwnd else 0
+        attached = False
+        if fg_tid and fg_tid != cur_tid:
+            attached = bool(user32.AttachThreadInput(cur_tid, fg_tid, True))
+        try:
+            user32.BringWindowToTop(hwnd)
+            user32.SetForegroundWindow(hwnd)
+        finally:
+            if attached:
+                user32.AttachThreadInput(cur_tid, fg_tid, False)
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _find_window_by_title(marker: str = _WEBUI_TITLE_MARKER) -> int:
+    """快速枚举 Windows 顶层可见窗口，查找标题包含 marker 的浏览器/WebUI 窗口句柄。"""
+    if os.name != "nt" or not marker:
+        return 0
+    try:
+        import ctypes
+        import ctypes.wintypes as wt
+
+        user32 = ctypes.windll.user32
+        matched: list[int] = []
+        WNDENUMPROC = ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
+
+        def _enum_cb(hwnd, _lparam):
+            if user32.IsWindowVisible(hwnd):
+                length = user32.GetWindowTextLengthW(hwnd)
+                if length > 0:
+                    buf = ctypes.create_unicode_buffer(length + 1)
+                    user32.GetWindowTextW(hwnd, buf, length + 1)
+                    if marker in buf.value:
+                        matched.append(int(hwnd))
+                        return False
+            return True
+
+        user32.EnumWindows(WNDENUMPROC(_enum_cb), 0)
+        return matched[0] if matched else 0
+    except Exception:  # noqa: BLE001
+        return 0
+
+
+def _activate_background_browser_tab(marker: str = _WEBUI_TITLE_MARKER) -> bool:
+    """检索浏览器非当前标签页（Edge / Chrome / Firefox），命中后切换标签并置顶窗口。
+
+    优先使用本机已装的 uiautomation（百毫秒级）；未安装则安全降级跳过。
+    """
+    if os.name != "nt" or not marker:
+        return False
+    try:
+        import uiautomation as auto  # noqa: PLC0415
+    except ImportError:
+        return False
+
+    try:
+        with auto.UIAutomationInitializerInThread():
+            root = auto.GetRootControl()
+            for win in root.GetChildren():
+                if win.ClassName not in _BROWSER_WINDOW_CLASSES:
+                    continue
+                hwnd = int(win.NativeWindowHandle or 0)
+                if not hwnd:
+                    continue
+                # 若窗口本身标题已经匹配，直接激活无需继续深搜
+                if marker in (win.Name or ""):
+                    return _bring_hwnd_to_front(hwnd)
+                tab = win.TabItemControl(SubName=marker, searchDepth=10)
+                if tab.Exists(0, 0):
+                    _bring_hwnd_to_front(hwnd)
+                    try:
+                        sel = tab.GetSelectionItemPattern()
+                        if sel is not None:
+                            sel.Select()
+                            return True
+                    except Exception:  # noqa: BLE001
+                        pass
+                    try:
+                        inv = tab.GetInvokePattern()
+                        if inv is not None:
+                            inv.Invoke()
+                            return True
+                    except Exception:  # noqa: BLE001
+                        pass
+                    try:
+                        tab.Click(simulateMove=False)
+                        return True
+                    except Exception:  # noqa: BLE001
+                        return True
+    except Exception:  # noqa: BLE001
+        return False
+    return False
+
+
+def focus_or_open_webui(url: str, *, marker: str = _WEBUI_TITLE_MARKER) -> str:
+    """优先检索并激活已打开的 WebUI 窗口/浏览器标签页；未找到时再新开页面。
+
+    返回结果标识："activated-window" | "activated-tab" | "opened-new"。
+    """
+    hwnd = _find_window_by_title(marker)
+    if hwnd and _bring_hwnd_to_front(hwnd):
+        return "activated-window"
+    if _activate_background_browser_tab(marker):
+        return "activated-tab"
+    webbrowser.open(url)
+    return "opened-new"
 
 
 def _ensure_web_running(port: int) -> bool:
@@ -346,6 +476,8 @@ class CampusTrayApp:
         self.url = f"http://127.0.0.1:{self.port}"
         self._stop_event = threading.Event()
         self._refresh_lock = threading.Lock()
+        self._open_lock = threading.Lock()
+        self._last_open_mono = 0.0
         self._snapshot = build_snapshot()
         self._last_alert_key = ""
         self._icon = None
@@ -399,9 +531,19 @@ class CampusTrayApp:
         return snap
 
     def open_webui(self, _icon=None, _item=None) -> None:
+        now = time.monotonic()
+        if now - self._last_open_mono < _OPEN_DEBOUNCE_SECONDS:
+            return
+        self._last_open_mono = now
+
         def _worker() -> None:
-            _ensure_web_running(self.port)
-            webbrowser.open(self.url)
+            if not self._open_lock.acquire(blocking=False):
+                return
+            try:
+                _ensure_web_running(self.port)
+                focus_or_open_webui(self.url)
+            finally:
+                self._open_lock.release()
 
         threading.Thread(target=_worker, daemon=True).start()
 
